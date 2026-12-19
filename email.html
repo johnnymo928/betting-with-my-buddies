@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add your email &middot; Bettin with Buddies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <img class="logo-mark" src="logo.png" alt="" width="113" height="96">
+        <div><h1 aria-label="Bettin with Buddies"><span class="l1">Bettin With</span><span class="l2">Buddies</span></h1><p class="tagline">Add your email</p></div>
+    </div>
+</header>
+
+<main class="dashboard page-narrow">
+    <section class="panel">
+        <div class="panel-head"><h2><span class="tag tag-gold">NEW</span> Add your email</h2></div>
+        <p class="hint">We're moving to personal logins. Add the email you want to use and you'll get a link to set your own password. Nobody else can see your email, and it's only used for your login.</p>
+
+        <form id="em-form" class="form" novalidate>
+            <label>Who are you?
+                <select id="em-name"></select>
+            </label>
+            <label>Email
+                <input type="email" id="em-email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="120">
+            </label>
+            <p class="form-error" id="em-msg" role="alert"></p>
+            <button class="btn primary" type="submit" id="em-send">Save my email</button>
+        </form>
+    </section>
+</main>
+
+<script src="config.js"></script>
+<script src="store.js"></script>
+<script src="nav.js"></script>
+<script src="email.js"></script>
+</body>
+</html>

@@ -66,6 +66,9 @@ function doPost(e) {
   // Screenshot import: read a bet slip image and return the bet it shows (nothing is saved here)
   if (body.action === "parseSlip") return json_(parseSlip_(body));
 
+  // Members add their email so they can be moved to personal accounts (stored privately, never sent back to the site)
+  if (body.action === "saveEmail") return json_(saveEmail_(body));
+
   // Admin PIN, checked here (not in the website) so it can't be skipped from the browser.
   if (body.action === "adminCheck") {
     const r = pinCheck_(body.pin);
@@ -680,4 +683,51 @@ function pinCheck_(pin) {
 function authorizeExternal() {
   const r = UrlFetchApp.fetch("https://api.anthropic.com/", { muteHttpExceptions: true });
   console.log("Permission OK (status " + r.getResponseCode() + ")");
+}
+
+/* ============================================================
+   EMAILS (private tab)
+   Collected so everyone can get a personal login later. This tab is never returned by doGet.
+   First email saved for a name wins; later different ones are kept in the Conflicts column for the admin to review.
+   ============================================================ */
+const EMAIL_TAB = "Emails";
+const EMAIL_HEADERS = ["Submitted", "Profile ID", "Name", "Email", "Conflicts"];
+
+function emailSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(EMAIL_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(EMAIL_TAB);
+    sh.getRange(1, 1, 1, EMAIL_HEADERS.length).setValues([EMAIL_HEADERS]).setFontWeight("bold");
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(4, 260);
+    sh.setColumnWidth(5, 360);
+    sh.getRange("A:A").setNumberFormat("yyyy-mm-dd hh:mm");
+  }
+  return sh;
+}
+
+function saveEmail_(rec) {
+  const email = String(rec.email || "").trim().toLowerCase().slice(0, 120);
+  if (!/^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']{2,}$/.test(email)) return { error: "bad_email" };
+  const id = clean_(rec.profileId, 40);
+  const all = readAll_();
+  const prof = all.profiles.filter(function (p) { return p.id === id; })[0];
+  if (!prof) return { error: "no_profile" };
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get("em:hour") || 0);
+  if (n >= 60) return { error: "rate_limited" };           // at most 60 saves an hour
+  cache.put("em:hour", String(n + 1), 3600);
+  const sh = emailSheet_(), last = sh.getLastRow();
+  const rows = last > 1 ? sh.getRange(2, 1, last - 1, EMAIL_HEADERS.length).getValues() : [];
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][1]) !== id) continue;
+    if (String(rows[i][3]).toLowerCase() === email) return { ok: true, status: "saved" };   // same email again
+    const note = Utilities.formatDate(new Date(), ODDS_TZ, "MM-dd HH:mm") + " " + email;
+    const old = String(rows[i][4] || "");
+    sh.getRange(i + 2, 5).setValue((old ? old + " | " : "") + note);
+    return { ok: true, status: "already_set" };           // first one wins; the admin sees the other one
+  }
+  sh.appendRow([new Date(), id, clean_(prof.name, 40), email, ""]);
+  return { ok: true, status: "saved" };
 }
