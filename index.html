@@ -30,6 +30,11 @@
 
 <div id="hit-banners" class="hit-banners" aria-live="polite"></div>
 
+<div class="notice" id="email-notice" hidden>
+    <span>We’re moving to personal logins. <a href="email.html">Add your email</a> so you can get yours.</span>
+    <button type="button" id="email-dismiss">Not now</button>
+</div>
+
 <main class="dashboard">
 
     <div class="sport-bar">
@@ -97,5 +102,13 @@
 <script src="qrcode.js"></script>
 <script src="roasts.js"></script>
 <script src="script.js"></script>
+<script>
+(function () {
+    var n = document.getElementById("email-notice");
+    try { if (localStorage.getItem("bwmb.emailDone") || localStorage.getItem("bwmb.emailHide")) return; } catch (e) {}
+    n.hidden = false;
+    document.getElementById("email-dismiss").onclick = function () { n.hidden = true; try { localStorage.setItem("bwmb.emailHide", "1"); } catch (e) {} };
+})();
+</script>
 </body>
 </html>

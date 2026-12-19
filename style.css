@@ -726,3 +726,10 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
 .fl-wsub{color:var(--muted);margin-top:8px}
 .fl-trophy.spin .fl-wname{color:var(--text)}
 .fl-gold{color:#f5b942}
+
+/* ---- add-your-email ---- */
+input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--text);font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;width:100%}
+.notice{max-width:1100px;margin:12px auto 0;padding:10px 14px;border:1px solid rgba(245,185,66,.5);background:rgba(245,185,66,.08);
+    border-radius:12px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.notice a{color:var(--gold);font-weight:700}
+.notice button{background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline}
