@@ -78,7 +78,7 @@ const matchEvent = (events, p) => events.find(e => {
 });
 async function relink(g) {
     const t = new Date(g.start), ymd = `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}`;
-    const p = PLAN.find(x => x.name === g.name); if (!p) return;
+    const p = PLAN.find(x => x.name === g.name) || (g.awayAbbr && g.homeAbbr ? { away: [g.awayAbbr], home: [g.homeAbbr] } : null); if (!p) return;
     try {
         const events = (await Live.getJSON(Live.url("nfl", `nfl/scoreboard?dates=${ymd}&limit=50`), 0)).events || [];
         const ev = matchEvent(events, p);
@@ -91,8 +91,9 @@ async function relink(g) {
 /* ---------- Render ---------- */
 function render() {
     const gs = games();
-    if (!gs.some(g => g.id === tab) && tab !== "summary") tab = gs[0]?.id || "";
+    if (!gs.some(g => g.id === tab) && tab !== "summary" && tab !== "add") tab = gs[0]?.id || "";
     $("fl-tabs").innerHTML = gs.map(g => `<button type="button" data-tab="${esc(g.id)}" class="${g.id === tab ? "on" : ""}" role="tab">${esc(g.name)}</button>`).join("")
+        + (gs.length ? `<button type="button" data-tab="add" class="${tab === "add" ? "on" : ""}" role="tab">+ Add game</button>` : "")
         + (gs.length ? `<button type="button" data-tab="summary" class="${tab === "summary" ? "on" : ""}" role="tab">Summary</button>` : "");
     $("fl-tabs").parentElement.hidden = !gs.length;
     if (!gs.length) {
@@ -103,6 +104,7 @@ function render() {
         return;
     }
     if (tab === "summary") return renderSummary(gs);
+    if (tab === "add") return renderAdd(gs);
     const g = gs.find(x => x.id === tab); renderGame(g);
 }
 
@@ -158,6 +160,40 @@ const winnerBox = (g, c) => g.winner
     ? `<div class="fl-trophy"><div class="fl-cup">🏆</div><div class="fl-wname">${esc(g.winner.name)}</div><div class="fl-wamt">wins ${money(g.winner.amount)}</div><div class="fl-wsub">${g.winner.flags} flags · ${g.winner.players} players · ${money(g.price)} a flag</div></div>`
     : `<div class="fl-trophy idle"><div class="fl-cup">🏆</div><div class="fl-wsub">No winner yet</div></div>`;
 
+/* Add any NFL game from this week's ESPN schedule (not just the Thanksgiving three). */
+let addEvents = null;
+function renderAdd(gs) {
+    const have = new Set(gs.map(g => g.gameId).filter(Boolean));
+    const list = (addEvents || []).filter(ev => !have.has(String(ev.id)));
+    const body = addEvents === null ? `<div class="empty">Loading this week's games&hellip;</div>`
+        : !list.length ? `<div class="empty">No more games on ESPN's current schedule to add.</div>`
+        : `<div class="table-wrap"><table class="table">${list.map(ev => {
+            const cs = ev.competitions?.[0]?.competitors || [], a = cs.find(c => c.homeAway === "away"), h = cs.find(c => c.homeAway === "home");
+            const when = new Date(ev.date).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+            return `<tr><td><b>${esc(a?.team?.shortDisplayName)} @ ${esc(h?.team?.shortDisplayName)}</b><div class="muted">${esc(when)}</div></td>
+                <td><button class="btn primary sm" type="button" data-addgame="${esc(ev.id)}">Add</button></td></tr>`;
+        }).join("")}</table></div>`;
+    $("fl-app").innerHTML = `<section class="panel panel-wide">
+        <div class="panel-head"><h2><span class="tag tag-gold">ADD</span> Add a game</h2></div>
+        <p class="hint">Pick any game on ESPN's current NFL schedule to run a flags pot for it.</p>${body}</section>`;
+    if (addEvents === null) Live.getJSON(Live.url("nfl", "nfl/scoreboard?limit=50"), 60000)
+        .then(d => { addEvents = (d.events || []).sort((x, y) => x.date.localeCompare(y.date)); })
+        .catch(() => { addEvents = []; }).then(() => { if (tab === "add") render(); });
+}
+function addGame(id) {
+    const ev = (addEvents || []).find(e => String(e.id) === id); if (!ev) return;
+    const cs = ev.competitions?.[0]?.competitors || [], a = cs.find(c => c.homeAway === "away")?.team, h = cs.find(c => c.homeAway === "home")?.team;
+    if (!a || !h) return;
+    const rid = `flg:${new Date(ev.date).getFullYear()}:${ev.id}`;
+    if (Store.recs("flaggame").some(g => g.id === rid && !g.deleted)) return;
+    Store.putRec({ id: rid, mode: "flaggame", order: 10 + games().length, year: new Date(ev.date).getFullYear(),
+        name: `${a.shortDisplayName} vs ${h.shortDisplayName}`,
+        time: new Date(ev.date).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago", timeZoneName: "short" }),
+        away: a.shortDisplayName, home: h.shortDisplayName, awayAbbr: a.abbreviation, homeAbbr: h.abbreviation,
+        gameId: String(ev.id), start: ev.date, price: 0.25, flags: 0, autoSync: true, winner: null });
+    tab = rid; writeLS("bwmb.flagTab", tab);
+    render(); loadAllEspn().then(safeRender);
+}
 function renderSummary(gs) {
     let flags = 0, pot = 0, coll = 0, owed = 0;
     const rows = gs.map(g => {
@@ -185,6 +221,7 @@ document.addEventListener("click", async e => {
     const t = e.target;
     if (t.closest("#fl-tabs [data-tab]")) { tab = t.closest("[data-tab]").dataset.tab; writeLS("bwmb.flagTab", tab); return render(); }
     if (t.id === "fl-setup") { t.disabled = true; t.textContent = "Setting up…"; await setup(); await loadAllEspn(); return render(); }
+    const ag = t.closest("[data-addgame]"); if (ag) return addGame(ag.dataset.addgame);
     const g = fresh(tab);
     if (t.id === "fl-plus" && g && !g.winner) { Store.putRec({ ...g, flags: (g.flags || 0) + 1 }); return render(); }
     if (t.id === "fl-minus" && g && !g.winner && g.flags > 0) { Store.putRec({ ...g, flags: g.flags - 1, autoSync: false }); return render(); }   // a manual -1 turns auto catch-up off so ESPN doesn't undo it
