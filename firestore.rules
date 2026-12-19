@@ -1,0 +1,253 @@
+rules_version = '2';
+
+// Bettin with Buddies: users, groups, global sharing.
+// See PLAN.md. Superadmin is the custom claim `superadmin: true` (set with the Admin SDK only).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isSuper() { return signedIn() && request.auth.token.superadmin == true; }
+
+    function groupPath(gid) { return /databases/$(database)/documents/groups/$(gid); }
+    function memberPath(gid, u) { return /databases/$(database)/documents/groups/$(gid)/members/$(u); }
+
+    function isMember(gid) { return signedIn() && exists(memberPath(gid, uid())); }
+    function roleOf(gid) { return get(memberPath(gid, uid())).data.role; }
+    function isAdmin(gid) { return isMember(gid) && roleOf(gid) in ['owner', 'admin']; }
+    function isOwner(gid) { return isMember(gid) && roleOf(gid) == 'owner'; }
+    function groupActive(gid) { return get(groupPath(gid)).data.status == 'active'; }
+    // Member of an active group (the gate for nearly all group data).
+    function inGroup(gid) { return isMember(gid) && groupActive(gid); }
+    function adminOfActive(gid) { return isAdmin(gid) && groupActive(gid); }
+
+    function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // ---------- users ----------
+    match /users/{u} {
+      allow read: if signedIn() && (uid() == u || isSuper());
+      allow create: if signedIn() && uid() == u
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'createdAt', 'shareDefault'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 40
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.shareDefault is bool;
+      allow update: if signedIn() && uid() == u
+        && only(['displayName', 'shareDefault'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 40;
+      allow delete: if isSuper();
+
+      // Your list of groups. Written by you, or by a group admin when approving/removing you.
+      match /memberships/{gid} {
+        allow read: if signedIn() && (uid() == u || isSuper());
+        allow create: if signedIn() && (
+          uid() == u ||
+          adminOfActive(gid)
+        );
+        allow update: if signedIn() && (uid() == u || adminOfActive(gid) || isSuper());
+        allow delete: if signedIn() && (uid() == u || isAdmin(gid) || isSuper());
+      }
+    }
+
+    // ---------- groups ----------
+    match /groups/{gid} {
+      // Owners can still read their group while it is soft-deleted (needed for auto-restore).
+      allow read: if signedIn() && (isMember(gid) || resource.data.ownerUid == uid() || isSuper());
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == uid()
+        && request.resource.data.status == 'active'
+        && request.resource.data.allowGlobal == false
+        && request.resource.data.deletedAt == null
+        && request.resource.data.deletedBy == null
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 60;
+
+      allow update: if signedIn() && (
+        // Superadmin: suspend, restore, delete, rename, transfer owner.
+        isSuper()
+        // Owner (even while soft-deleted, so signing in can restore it).
+        || (resource.data.ownerUid == uid()
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && (
+              // normal settings while active
+              (resource.data.status == 'active'
+                && request.resource.data.status == 'active'
+                && only(['name', 'allowGlobal', 'inviteCode']))
+              // soft delete
+              || (resource.data.status == 'active'
+                  && request.resource.data.status == 'deleted'
+                  && request.resource.data.deletedBy == 'owner'
+                  && request.resource.data.deletedAt == request.time)
+              // auto-restore, only if the owner deleted it
+              || (resource.data.status == 'deleted'
+                  && resource.data.deletedBy == 'owner'
+                  && request.resource.data.status == 'active'
+                  && request.resource.data.deletedAt == null
+                  && request.resource.data.deletedBy == null)
+            ))
+        // Admins may only reset the invite code.
+        || (adminOfActive(gid) && only(['inviteCode']))
+      );
+
+      allow delete: if isSuper();
+
+      // ----- members -----
+      match /members/{m} {
+        allow read: if signedIn() && (isMember(gid) || uid() == m || isSuper());
+
+        // Creator becomes owner in the same batch that creates the group.
+        allow create: if signedIn() && (
+          (uid() == m
+            && !exists(groupPath(gid))
+            && request.resource.data.role == 'owner'
+            && getAfter(groupPath(gid)).data.ownerUid == uid())
+          // Admin approves a pending join request.
+          || (adminOfActive(gid)
+              && request.resource.data.role == 'member'
+              && get(/databases/$(database)/documents/groups/$(gid)/requests/$(m)).data.status == 'pending')
+        )
+        && request.resource.data.keys().hasOnly(['role', 'profileName', 'joinedAt'])
+        && request.resource.data.profileName is string
+        && request.resource.data.profileName.size() > 0
+        && request.resource.data.profileName.size() <= 40;
+
+        allow update: if signedIn() && (
+          // Owner promotes/demotes (never the owner row).
+          (isOwner(gid) && groupActive(gid)
+            && resource.data.role != 'owner'
+            && request.resource.data.role in ['admin', 'member']
+            && only(['role']))
+          // You can rename yourself.
+          || (uid() == m && groupActive(gid) && only(['profileName'])
+              && request.resource.data.profileName is string
+              && request.resource.data.profileName.size() > 0
+              && request.resource.data.profileName.size() <= 40)
+          || isSuper()
+        );
+
+        allow delete: if signedIn() && (
+          isSuper()
+          // Owner removes anyone but themselves; admins remove plain members.
+          || (groupActive(gid) && resource.data.role != 'owner' && (
+                isOwner(gid)
+                || (isAdmin(gid) && resource.data.role == 'member')
+                || uid() == m))
+        );
+      }
+
+      // ----- join requests -----
+      match /requests/{r} {
+        allow read: if signedIn() && (uid() == r || adminOfActive(gid) || isSuper());
+        allow create: if signedIn() && uid() == r
+          && groupActive(gid)
+          && !isMember(gid)
+          && request.resource.data.status == 'pending'
+          && request.resource.data.keys().hasOnly(['displayName', 'requestedAt', 'status'])
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() <= 40;
+        allow update: if adminOfActive(gid) && only(['status']) && request.resource.data.status == 'denied';
+        allow delete: if signedIn() && (uid() == r || adminOfActive(gid) || isSuper());
+      }
+
+      // ----- bets -----
+      match /bets/{betId} {
+        allow read: if inGroup(gid) || isSuper();
+
+        allow create: if inGroup(gid)
+          && request.resource.data.authorUid == uid()
+          && request.resource.data.groupId == gid
+          && request.resource.data.status == 'pending'
+          && request.resource.data.groupAllowsGlobal == get(groupPath(gid)).data.allowGlobal
+          && (request.resource.data.public == false || request.resource.data.groupAllowsGlobal == true);
+
+        allow update: if inGroup(gid) && (
+          // Author: anything but identity fields, until kickoff.
+          (resource.data.authorUid == uid()
+            && request.time < resource.data.kickoff
+            && request.resource.data.authorUid == resource.data.authorUid
+            && request.resource.data.groupId == resource.data.groupId
+            && request.resource.data.groupAllowsGlobal == get(groupPath(gid)).data.allowGlobal
+            && (request.resource.data.public == false || request.resource.data.groupAllowsGlobal == true))
+          // Author or admins: grading fields only, any time (auto-grading, fixes).
+          || ((resource.data.authorUid == uid() || isAdmin(gid))
+              && only(['legs', 'status', 'units']))
+        );
+
+        allow delete: if isSuper() || (inGroup(gid) && (
+          isAdmin(gid) || (resource.data.authorUid == uid() && request.time < resource.data.kickoff)
+        ));
+
+        // Private stake. Only the author, group admins, and the superadmin.
+        match /private/{doc} {
+          allow read: if isSuper()
+            || (inGroup(gid) && (isAdmin(gid) || get(/databases/$(database)/documents/groups/$(gid)/bets/$(betId)).data.authorUid == uid()));
+          allow create, update: if inGroup(gid)
+            && getAfter(/databases/$(database)/documents/groups/$(gid)/bets/$(betId)).data.authorUid == uid()
+            && request.resource.data.keys().hasOnly(['amount'])
+            && request.resource.data.amount is number
+            && request.resource.data.amount >= 0;
+          allow delete: if isSuper() || (inGroup(gid) && (
+            isAdmin(gid) || get(/databases/$(database)/documents/groups/$(gid)/bets/$(betId)).data.authorUid == uid()));
+        }
+      }
+
+      // ----- comments, picks -----
+      match /comments/{id} {
+        allow read: if inGroup(gid) || isSuper();
+        allow create: if inGroup(gid) && request.resource.data.authorUid == uid();
+        allow update: if inGroup(gid) && resource.data.authorUid == uid()
+          && request.resource.data.authorUid == uid();
+        allow delete: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid)));
+      }
+      match /picks/{id} {
+        allow read: if inGroup(gid) || isSuper();
+        allow create: if inGroup(gid) && request.resource.data.authorUid == uid();
+        allow update: if inGroup(gid) && resource.data.authorUid == uid()
+          && request.resource.data.authorUid == uid();
+        allow delete: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid)));
+      }
+
+      // ----- settings (admins) and feedback -----
+      match /settings/{doc} {
+        allow read: if inGroup(gid) || isSuper();
+        allow write: if adminOfActive(gid);
+      }
+      match /feedback/{id} {
+        allow read: if isSuper() || (inGroup(gid) && (isAdmin(gid) || resource.data.authorUid == uid()));
+        allow create: if inGroup(gid) && request.resource.data.authorUid == uid();
+        allow delete: if isSuper() || adminOfActive(gid);
+      }
+    }
+
+    // ---------- invite code lookup ----------
+    // Signed-in users can fetch a code they were given (get), never list them.
+    match /inviteCodes/{code} {
+      allow get: if signedIn();
+      allow list: if isSuper();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['gid'])
+        && (
+          getAfter(groupPath(request.resource.data.gid)).data.ownerUid == uid()
+          || adminOfActive(request.resource.data.gid)
+        );
+      allow delete: if isSuper() || adminOfActive(resource.data.gid)
+        || (signedIn() && get(groupPath(resource.data.gid)).data.ownerUid == uid());
+    }
+
+    // ---------- global leaderboards ----------
+    // collectionGroup('bets').where('public','==',true): only opted-in bets of groups that allow it.
+    // The stake lives in a different subcollection, so it is never exposed here.
+    match /{path=**}/bets/{betId} {
+      allow read: if signedIn()
+        && resource.data.public == true
+        && resource.data.groupAllowsGlobal == true;
+    }
+  }
+}
