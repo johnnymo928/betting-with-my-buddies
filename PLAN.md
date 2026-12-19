@@ -104,3 +104,15 @@ That means an author could edit their own grading. Acceptable for friend groups;
 2. Import script (accounts from Emails tab, bets/comments/picks/flags/squares/settings, kickoff from first leg start).
 3. Authorized domain for github.io in Firebase Auth; Blaze plan + budget alert; screenshot import as a Cloud Function.
 4. Superadmin page; terms/privacy; email verification.
+
+## Future enhancements
+- **March Madness brackets (basketball), target before mid-March 2027.** Per-group bracket pool:
+  - Admin creates a bracket for the year; 64 teams entered by region and seed after Selection Sunday (or pulled from the scores feed).
+  - Members pick all 63 games on a clickable bracket; editable until first tip-off, then locked. Others' brackets hidden until lock (enforced by rules).
+  - Tiebreaker: predicted total points in the championship game.
+  - Scoring: 1-2-4-8-16-32 per round; optional upset bonus (winner's seed).
+  - Results from the scores feed with admin override; leaderboard shows points and max possible; bracket view marks correct/wrong/eliminated.
+  - Global leaderboard opt-in, like bets.
+  - Data: `groups/{gid}/brackets/{bid}` (teams, lock time, results) and `brackets/{bid}/entries/{uid}` (picks, tiebreaker).
+  - Open questions: women's tournament too? Upset bonus? Multiple entries per member?
+  - Build after the data-layer rewrite, on the Firebase version only.
