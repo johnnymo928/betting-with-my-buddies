@@ -11,91 +11,100 @@
 </head>
 <body>
 
-<header class="topbar has-qr">
+<header class="topbar">
     <div class="brand">
         <img class="logo-mark" src="logo.png" alt="" width="113" height="96">
         <div>
             <h1 aria-label="Bettin with Buddies"><span class="l1">Bettin With</span><span class="l2">Buddies</span></h1>
-            <p class="tagline">Scores &middot; Lines &middot; Slips</p>
+            <p class="tagline">Track bets with your crew</p>
         </div>
     </div>
-    <div class="topright">
-        <div class="clock" id="clock"></div>
-    </div>
-    <a class="qr" id="qr" href="bet.html" aria-label="Scan to place a bet">
-        <span class="qr-code" id="qr-code" aria-hidden="true"></span>
-        <span class="qr-label">Scan to<br>place a bet</span>
-    </a>
+    <div class="topright"><div class="acct" id="acct" hidden>
+        <span id="acct-name"></span> <button class="btn ghost" id="signout" type="button">Sign out</button>
+    </div></div>
 </header>
 
-<div id="hit-banners" class="hit-banners" aria-live="polite"></div>
+<main class="dashboard page-narrow wide" id="app">
 
-<main class="dashboard">
-
-    <div class="sport-bar">
-        <label for="sport-pick">Sport</label>
-        <select id="sport-pick" aria-label="Choose a sport">
-            <option value="football">Football (NFL + College)</option>
-            <option value="nba">NBA Basketball</option>
-            <option value="nhl">NHL Hockey</option>
-            <option value="mlb">MLB Baseball</option>
-        </select>
-    </div>
-
-    <section class="panel" aria-labelledby="nfl-title">
-        <div class="panel-head">
-            <h2 id="nfl-title"><span class="tag">NFL</span> Scores &amp; Lines</h2>
-            <span class="page-info" id="nfl-status"></span>
+    <!-- Signed out -->
+    <section class="panel" id="auth-panel" hidden>
+        <div class="panel-head"><h2><span class="tag tag-gold">JOIN</span> <span id="auth-title">Create your account</span></h2></div>
+        <div class="seg" role="tablist" aria-label="Sign up or log in">
+            <button type="button" class="on" data-mode="signup" role="tab" aria-selected="true">Sign up</button>
+            <button type="button" data-mode="login" role="tab" aria-selected="false">Log in</button>
         </div>
-        <div class="games" id="nfl-container"></div>
-        <div class="dots" id="nfl-dots"></div>
+        <form id="auth-form" class="form" novalidate>
+            <label id="name-field">Display name
+                <input type="text" id="auth-name" maxlength="40" autocomplete="nickname" placeholder="What your buddies call you">
+            </label>
+            <label>Email
+                <input type="email" id="auth-email" autocomplete="email" inputmode="email" required>
+            </label>
+            <label>Password
+                <input type="password" id="auth-pass" autocomplete="current-password" minlength="8" required>
+            </label>
+            <p class="form-error" id="auth-error" role="alert"></p>
+            <button class="btn primary" type="submit" id="auth-submit">Create account</button>
+            <button class="btn ghost" type="button" id="forgot" hidden>Forgot password?</button>
+        </form>
     </section>
 
-    <section class="panel" aria-labelledby="ncaaf-title">
-        <div class="panel-head">
-            <h2 id="ncaaf-title"><span class="tag tag-alt">NCAAF</span> Scores &amp; Lines</h2>
-            <span class="page-info" id="ncaaf-status"></span>
-        </div>
-        <div class="games" id="ncaaf-container"></div>
-        <div class="dots" id="ncaaf-dots"></div>
+    <section class="panel" id="about-panel" hidden>
+        <div class="panel-head"><h2><span class="tag">ABOUT</span> How it works</h2></div>
+        <ol class="steps">
+            <li>Create an account.</li>
+            <li>Start a group for your friends, or join one with an invite code.</li>
+            <li>Log your bets, track the board, and see how you rank globally.</li>
+        </ol>
+        <p class="hint">Global rankings only include bets that their owners chose to share.</p>
     </section>
 
-    <section class="panel panel-wide" id="more-panel" aria-labelledby="more-title" hidden>
-        <div class="panel-head">
-            <h2 id="more-title"><span class="tag tag-gold" id="more-tag">NBA</span> Scores &amp; Lines</h2>
-            <span class="page-info" id="more-status"></span>
-        </div>
-        <div class="games" id="more-container"></div>
-        <div class="dots" id="more-dots"></div>
+    <!-- Signed in -->
+    <section class="panel" id="groups-panel" hidden>
+        <div class="panel-head"><h2><span class="tag">GROUPS</span> My groups</h2></div>
+        <p class="empty" id="no-groups" hidden>You aren't in a group yet. Create one or join with an invite code.</p>
+        <div class="group-list" id="group-list"></div>
+        <p class="hint" id="pending-note" role="status"></p>
     </section>
 
-    <section class="panel panel-wide" aria-labelledby="bets-title">
-        <div class="panel-head">
-            <h2 id="bets-title"><span class="tag tag-gold">SLIP</span> Today's Bets</h2>
-            <span class="page-info"><span id="bets-count"></span> <a class="link" href="bet.html">+ Place a bet</a></span>
-        </div>
-        <div class="bet-list" id="bets"></div>
-        <div class="dots" id="bets-dots"></div>
+    <section class="panel" id="create-panel" hidden>
+        <div class="panel-head"><h2><span class="tag tag-gold">NEW</span> Create a group</h2></div>
+        <form id="create-form" class="form" novalidate>
+            <label>Group name
+                <input type="text" id="group-name" maxlength="60" placeholder="e.g. Sunday Degenerates">
+            </label>
+            <p class="form-error" id="create-error" role="alert"></p>
+            <button class="btn primary" type="submit">Create group</button>
+        </form>
+        <hr class="rule">
+        <div class="panel-head"><h2><span class="tag">CODE</span> Join with an invite code</h2></div>
+        <form id="join-form" class="form" novalidate>
+            <label>Invite code
+                <input type="text" id="join-code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="8-character code">
+            </label>
+            <p class="hint">The group's owner or an admin has to approve your request.</p>
+            <p class="form-error" id="join-error" role="alert"></p>
+            <button class="btn primary" type="submit">Request to join</button>
+        </form>
     </section>
 
+    <section class="panel panel-wide" id="global-panel" hidden aria-labelledby="global-title">
+        <div class="panel-head">
+            <h2 id="global-title"><span class="tag tag-alt">GLOBAL</span> Leaderboard</h2>
+            <span class="page-info" id="global-info"></span>
+        </div>
+        <div class="seg" role="tablist" aria-label="Time range">
+            <button type="button" class="on" data-range="all" role="tab" aria-selected="true">All time</button>
+            <button type="button" data-range="week" role="tab" aria-selected="false">Last 7 days</button>
+        </div>
+        <div class="stat-row" id="global-stats"></div>
+        <div id="leaderboard"></div>
+    </section>
 </main>
 
-<footer class="ticker" id="ticker" aria-label="Live ticker">
-    <span class="ticker-label">LIVE</span>
-    <div class="ticker-track">
-        <div class="ticker-content" id="ticker-content">Loading scores&hellip;</div>
-    </div>
-</footer>
-<p class="version">Version 2.0</p>
+<p class="version">Version 3.0 (groups)</p>
 
-<script src="config.js"></script>
-<script src="store.js"></script>
-<script src="live.js"></script>
-<script src="odds.js"></script>
-<script src="ui.js"></script>
-<script src="nav.js"></script>
-<script src="qrcode.js"></script>
-<script src="roasts.js"></script>
-<script src="script.js"></script>
+<script src="firebase-config.js"></script>
+<script type="module" src="home.js"></script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 (function () {
     const links = [
         ["index.html", "Home"],
+        ["dashboard.html", "Scores"],
         ["bet.html", "Place Bet"],
         ["insights.html", "Insights"],
         ["pool.html", "Pool"],

@@ -726,3 +726,30 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
 .fl-wsub{color:var(--muted);margin-top:8px}
 .fl-trophy.spin .fl-wname{color:var(--text)}
 .fl-gold{color:#f5b942}
+
+/* ---- accounts, groups, global stats ---- */
+input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--text);font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;width:100%}
+.acct{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;font-weight:600}
+.acct .btn{padding:6px 12px;font-size:13px}
+.steps{margin:0 0 8px 20px;display:grid;gap:8px;color:var(--text)}
+.rule{border:0;border-top:1px solid var(--line);margin:22px 0}
+.group-list{display:grid;gap:10px}
+.group-card{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.role{display:inline-block;margin-left:8px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.role-owner{color:var(--gold);border-color:rgba(245,185,66,.5)}
+.role-admin{color:var(--accent);border-color:rgba(62,166,255,.5)}
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}
+.stat{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.stat-n{display:block;font-family:"Barlow Condensed",sans-serif;font-size:28px;font-weight:700}
+.stat-k{display:block;color:var(--muted);font-size:12px}
+.lb{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.lb th,.lb td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+.lb th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+.lb .pos{color:var(--green)} .lb .neg{color:var(--red)}
+@media (max-width:640px){.stat-row{grid-template-columns:repeat(2,1fr)}}
+.code{font-family:ui-monospace,Consolas,monospace;font-size:26px;letter-spacing:.18em;color:var(--gold)}
+.tag-red{background:rgba(248,113,113,.15);color:var(--red);border-color:rgba(248,113,113,.4)}
+.check{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text);font-weight:500;margin:12px 0 4px}
+.check input{width:auto}

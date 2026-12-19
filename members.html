@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Members - Bettin with Buddies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <img class="logo-mark" src="logo.png" alt="" width="113" height="96">
+        <div><h1 aria-label="Bettin with Buddies"><span class="l1">Bettin With</span><span class="l2">Buddies</span></h1><p class="tagline" id="gname">Group members</p></div>
+    </div>
+    <div class="topright"><a class="btn ghost" href="index.html">&larr; All groups</a></div>
+</header>
+
+<main class="dashboard page-narrow wide">
+    <p class="form-error" id="top-error" role="alert" style="grid-column:1/-1"></p>
+
+    <section class="panel" id="req-panel" hidden>
+        <div class="panel-head"><h2><span class="tag tag-gold">REQUESTS</span> Waiting to join</h2></div>
+        <p class="empty" id="no-req">No pending requests.</p>
+        <div class="group-list" id="req-list"></div>
+    </section>
+
+    <section class="panel" id="mem-panel" hidden>
+        <div class="panel-head"><h2><span class="tag">MEMBERS</span> <span id="mem-count"></span></h2></div>
+        <div class="group-list" id="mem-list"></div>
+    </section>
+
+    <section class="panel" id="invite-panel" hidden>
+        <div class="panel-head"><h2><span class="tag">INVITE</span> Invite code</h2></div>
+        <p class="hint">Share this code. Anyone who enters it asks to join, and you approve them.</p>
+        <p><strong class="code" id="code"></strong></p>
+        <div class="row-btns">
+            <button class="btn" id="copy-code" type="button">Copy</button>
+            <button class="btn ghost" id="reset-code" type="button">Make a new code</button>
+        </div>
+        <p class="hint" id="invite-note" role="status"></p>
+    </section>
+
+    <section class="panel" id="owner-panel" hidden>
+        <div class="panel-head"><h2><span class="tag tag-gold">OWNER</span> Group settings</h2></div>
+        <form id="name-form" class="form inline">
+            <label>Group name <input type="text" id="g-name" maxlength="60"></label>
+            <button class="btn" type="submit">Rename</button>
+        </form>
+        <label class="check"><input type="checkbox" id="g-global"> Let members share bets on the global leaderboard</label>
+        <p class="hint">Bets stay private unless their owner also chooses to share them. Stakes are never shared.</p>
+        <hr class="rule">
+        <div class="panel-head"><h2><span class="tag tag-red">DANGER</span> Delete group</h2></div>
+        <p class="hint">The group is hidden right away and permanently removed after 30 days. If you sign back in before then, it's restored. Type the group name to confirm.</p>
+        <form id="del-form" class="form inline">
+            <input type="text" id="del-name" autocomplete="off" placeholder="Group name" aria-label="Type the group name to confirm">
+            <button class="btn danger" type="submit">Delete group</button>
+        </form>
+        <p class="form-error" id="owner-error" role="alert"></p>
+    </section>
+</main>
+
+<script src="firebase-config.js"></script>
+<script type="module" src="members.js"></script>
+</body>
+</html>
