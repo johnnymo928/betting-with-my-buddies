@@ -5,7 +5,7 @@ import {
     signOut, sendPasswordResetEmail, updateProfile,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
-    doc, getDoc, setDoc, updateDoc, writeBatch, collection, collectionGroup, query, where,
+    doc, getDoc, setDoc, updateDoc, writeBatch, collection, query, where,
     orderBy, limit, getDocs, onSnapshot, serverTimestamp, Timestamp,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
@@ -244,9 +244,7 @@ document.querySelectorAll("#global-panel .seg button").forEach(b => b.onclick = 
 
 async function loadLeaderboard() {
     try {
-        const snap = await getDocs(query(collectionGroup(db, "bets"),
-            where("public", "==", true), where("groupAllowsGlobal", "==", true),
-            orderBy("createdAt", "desc"), limit(2000)));
+        const snap = await getDocs(query(collection(db, "sharedBets"), orderBy("createdAt", "desc"), limit(2000)));
         lbRows = snap.docs.map(d => d.data());
         drawLeaderboard();
     } catch (e) {

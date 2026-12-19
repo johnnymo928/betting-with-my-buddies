@@ -84,3 +84,23 @@ otherwise their public bets stay visible in global stats. Same function re-enabl
 ## Grading trust
 Authors and admins can update `legs`, `status`, `units` on a bet at any time (needed so each client can auto-grade).
 That means an author could edit their own grading. Acceptable for friend groups; a grading Cloud Function would close it later.
+
+## Revised data model (after auditing the live site)
+- **Stakes**: non-private bets keep `stake` on the bet (the whole group sees it, as today). Private bets have `private: true`, `stake: null`, and the amount in `bets/{id}/private/stake` (author, group admins/owner, superadmin can read).
+- **Global leaderboard**: top-level `sharedBets/{betId}`: sanitized copy (authorUid, authorName, groupId, createdAt, type, odds, status, units). No stake, no legs. Written by the author only when the group has `allowGlobal`, and result fields must match the real bet. Turning sharing off = client deletes the group's sharedBets (Cloud Function later).
+- **Units** (provisional): profit / stake, so a win at odds +O is +O/100 (or 100/-O), a loss is -1, a push is 0. Stake-independent, so nothing leaks.
+- **The old `picks` table is split**: `poolPicks` (pickem/survivor, locked at game start, id `pe:uid:eventId` / `sv:uid:season:week`), `flags` (flaggame/flagplayer, any member), `squares` (boards, admin only), `squareClaims` (id `boardId_n` so a square can be claimed once; locked after the draw), `settings` (admin).
+- Rules: 27 emulator tests passing. Deployed to the bettin-buds project.
+
+## Decisions (round 3)
+- Admins can see private stakes.
+- Only the 8 profiles with bets are migrated; the other 13 (no bets, picks, or comments) sign up fresh and join by invite code.
+- Admins of group #1 will be set by the owner.
+- Emails are collected on main at /email.html into a private "Emails" sheet tab.
+- Migration access: gcloud application-default login (cloud-platform scope only; Sheets scope is blocked). The 4 private stakes will be read off the sheet by the owner.
+
+## Still to build
+1. Data layer (`store.js` -> Firestore, group-scoped) and the pages that use it.
+2. Import script (accounts from Emails tab, bets/comments/picks/flags/squares/settings, kickoff from first leg start).
+3. Authorized domain for github.io in Firebase Auth; Blaze plan + budget alert; screenshot import as a Cloud Function.
+4. Superadmin page; terms/privacy; email verification.

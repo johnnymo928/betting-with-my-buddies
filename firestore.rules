@@ -23,6 +23,13 @@ service cloud.firestore {
     function inGroup(gid) { return isMember(gid) && groupActive(gid); }
     function adminOfActive(gid) { return isAdmin(gid) && groupActive(gid); }
 
+    // Stake lives on the bet unless the bet is private; private stakes live in bets/{id}/private/stake.
+    function stakeShapeOk(d) {
+      return d.private is bool && (
+        (d.private == true && d.stake == null) ||
+        (d.private == false && d.stake is number && d.stake >= 0));
+    }
+
     function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
     // ---------- users ----------
@@ -164,8 +171,7 @@ service cloud.firestore {
           && request.resource.data.authorUid == uid()
           && request.resource.data.groupId == gid
           && request.resource.data.status == 'pending'
-          && request.resource.data.groupAllowsGlobal == get(groupPath(gid)).data.allowGlobal
-          && (request.resource.data.public == false || request.resource.data.groupAllowsGlobal == true);
+          && stakeShapeOk(request.resource.data);
 
         allow update: if inGroup(gid) && (
           // Author: anything but identity fields, until kickoff.
@@ -173,23 +179,26 @@ service cloud.firestore {
             && request.time < resource.data.kickoff
             && request.resource.data.authorUid == resource.data.authorUid
             && request.resource.data.groupId == resource.data.groupId
-            && request.resource.data.groupAllowsGlobal == get(groupPath(gid)).data.allowGlobal
-            && (request.resource.data.public == false || request.resource.data.groupAllowsGlobal == true))
+            && stakeShapeOk(request.resource.data))
           // Author or admins: grading fields only, any time (auto-grading, fixes).
           || ((resource.data.authorUid == uid() || isAdmin(gid))
               && only(['legs', 'status', 'units']))
+          // Admins can correct a visible stake.
+          || (isAdmin(gid) && only(['stake']) && resource.data.private == false
+              && request.resource.data.stake is number && request.resource.data.stake >= 0)
         );
 
         allow delete: if isSuper() || (inGroup(gid) && (
           isAdmin(gid) || (resource.data.authorUid == uid() && request.time < resource.data.kickoff)
         ));
 
-        // Private stake. Only the author, group admins, and the superadmin.
+        // Private stake: the author, group admins/owner, and the superadmin.
         match /private/{doc} {
           allow read: if isSuper()
             || (inGroup(gid) && (isAdmin(gid) || get(/databases/$(database)/documents/groups/$(gid)/bets/$(betId)).data.authorUid == uid()));
           allow create, update: if inGroup(gid)
-            && getAfter(/databases/$(database)/documents/groups/$(gid)/bets/$(betId)).data.authorUid == uid()
+            && (isAdmin(gid) || getAfter(/databases/$(database)/documents/groups/$(gid)/bets/$(betId)).data.authorUid == uid())
+            && getAfter(/databases/$(database)/documents/groups/$(gid)/bets/$(betId)).data.private == true
             && request.resource.data.keys().hasOnly(['amount'])
             && request.resource.data.amount is number
             && request.resource.data.amount >= 0;
@@ -198,7 +207,7 @@ service cloud.firestore {
         }
       }
 
-      // ----- comments, picks -----
+      // ----- comments -----
       match /comments/{id} {
         allow read: if inGroup(gid) || isSuper();
         allow create: if inGroup(gid) && request.resource.data.authorUid == uid();
@@ -206,12 +215,48 @@ service cloud.firestore {
           && request.resource.data.authorUid == uid();
         allow delete: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid)));
       }
-      match /picks/{id} {
+
+      // ----- pool picks (pick'em and survivor). Locked once the game starts. -----
+      match /poolPicks/{id} {
         allow read: if inGroup(gid) || isSuper();
-        allow create: if inGroup(gid) && request.resource.data.authorUid == uid();
-        allow update: if inGroup(gid) && resource.data.authorUid == uid()
-          && request.resource.data.authorUid == uid();
-        allow delete: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid)));
+        allow create: if inGroup(gid)
+          && request.resource.data.authorUid == uid()
+          && request.time < request.resource.data.start
+          && ((request.resource.data.mode == 'pickem'
+                && id == 'pe:' + uid() + ':' + request.resource.data.eventId)
+              || (request.resource.data.mode == 'survivor'
+                && id == 'sv:' + uid() + ':' + string(request.resource.data.season) + ':' + string(request.resource.data.week)));
+        allow update: if inGroup(gid)
+          && resource.data.authorUid == uid()
+          && request.resource.data.authorUid == uid()
+          && request.resource.data.mode == resource.data.mode
+          && request.time < resource.data.start
+          && request.time < request.resource.data.start;
+        allow delete: if isSuper() || adminOfActive(gid)
+          || (inGroup(gid) && resource.data.authorUid == uid() && request.time < resource.data.start);
+      }
+
+      // ----- flags game: any member can keep the count, admins can delete -----
+      match /flags/{id} {
+        allow read: if inGroup(gid) || isSuper();
+        allow create, update: if inGroup(gid) && request.resource.data.mode in ['flaggame', 'flagplayer'];
+        allow delete: if isSuper() || adminOfActive(gid);
+      }
+
+      // ----- squares: boards by admins; claims by members (id = boardId_n makes a square claimable once) -----
+      match /squares/{id} {
+        allow read: if inGroup(gid) || isSuper();
+        allow write: if adminOfActive(gid);
+      }
+      match /squareClaims/{id} {
+        allow read: if inGroup(gid) || isSuper();
+        allow create: if inGroup(gid)
+          && request.resource.data.authorUid == uid()
+          && id == request.resource.data.boardId + '_' + string(request.resource.data.n)
+          && get(/databases/$(database)/documents/groups/$(gid)/squares/$(request.resource.data.boardId)).data.get('numbers', null) == null;
+        allow delete: if isSuper() || adminOfActive(gid)
+          || (inGroup(gid) && resource.data.authorUid == uid()
+              && get(/databases/$(database)/documents/groups/$(gid)/squares/$(resource.data.boardId)).data.get('numbers', null) == null);
       }
 
       // ----- settings (admins) and feedback -----
@@ -242,12 +287,23 @@ service cloud.firestore {
     }
 
     // ---------- global leaderboards ----------
-    // collectionGroup('bets').where('public','==',true): only opted-in bets of groups that allow it.
-    // The stake lives in a different subcollection, so it is never exposed here.
-    match /{path=**}/bets/{betId} {
-      allow read: if signedIn()
-        && resource.data.public == true
-        && resource.data.groupAllowsGlobal == true;
+    // Shared bets are sanitized copies (no stake, no legs). The author writes one when they choose to share,
+    // only while their group allows global sharing, and its result fields must match the real bet.
+    match /sharedBets/{id} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && request.resource.data.authorUid == uid()
+        && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'groupId', 'createdAt', 'type', 'odds', 'status', 'units'])
+        && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 40
+        && inGroup(request.resource.data.groupId)
+        && get(groupPath(request.resource.data.groupId)).data.allowGlobal == true
+        && (request.method == 'create' || (resource.data.authorUid == uid() && resource.data.groupId == request.resource.data.groupId))
+        && getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/bets/$(id)).data.authorUid == uid()
+        && getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/bets/$(id)).data.status == request.resource.data.status
+        && getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/bets/$(id)).data.odds == request.resource.data.odds
+        && getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId)/bets/$(id)).data.units == request.resource.data.units;
+      // Authors, their group's admins, or the superadmin can take a bet back down (also used when sharing is switched off).
+      allow delete: if isSuper() || (signedIn() && (resource.data.authorUid == uid() || isAdmin(resource.data.groupId)));
     }
   }
 }

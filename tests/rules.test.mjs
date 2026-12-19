@@ -22,7 +22,9 @@ after(async () => { await env.cleanup(); });
 
 const as = (u, claims = {}) => env.authenticatedContext(u, { email: u + "@x.com", ...claims }).firestore();
 
-// Seed: group g1 (active, allowGlobal) owner=own, admin=adm, member=mem; outsider=out
+// Seed: group g1 (active, allowGlobal) owner=own, admin=adm, member=mem, mem2; outsider=out
+const bet = (o = {}) => ({ authorUid: "mem", authorName: "mem", groupId: "g1", createdAt: Timestamp.now(), kickoff: future(),
+  type: "single", odds: -110, book: "fd", status: "pending", private: false, stake: 10, units: null, legs: [], ...o });
 async function seed(extra = {}) {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -33,32 +35,32 @@ async function seed(extra = {}) {
     });
     for (const [u, role] of [["own", "owner"], ["adm", "admin"], ["mem", "member"], ["mem2", "member"]])
       await setDoc(doc(db, `groups/g1/members/${u}`), { role, profileName: u, joinedAt: Timestamp.now() });
-    await setDoc(doc(db, "groups/g1/bets/b1"), {
-      authorUid: "mem", authorName: "mem", groupId: "g1", createdAt: Timestamp.now(), kickoff: future(),
-      type: "single", odds: -110, book: "fd", status: "pending", public: true, groupAllowsGlobal: true, units: null, legs: [],
-    });
-    await setDoc(doc(db, "groups/g1/bets/b2"), {
-      authorUid: "mem", authorName: "mem", groupId: "g1", createdAt: Timestamp.now(), kickoff: past(),
-      type: "single", odds: -110, book: "fd", status: "pending", public: false, groupAllowsGlobal: true, units: null, legs: [],
-    });
+    await setDoc(doc(db, "groups/g1/bets/b1"), bet({ private: true, stake: null }));          // private, before kickoff
+    await setDoc(doc(db, "groups/g1/bets/b2"), bet({ kickoff: past() }));                      // visible stake, after kickoff
     await setDoc(doc(db, "groups/g1/bets/b1/private/stake"), { amount: 25 });
+    await setDoc(doc(db, "groups/g1/squares/sq1"), { name: "Board", price: 5 });
     await setDoc(doc(db, "inviteCodes/ABC"), { gid: "g1" });
   });
 }
 beforeEach(seed);
 
 test("outsider cannot read group data", async () => {
-  await assertFails(getDoc(doc(as("out"), "groups/g1/bets/b2"))); // private bet
+  await assertFails(getDoc(doc(as("out"), "groups/g1/bets/b2")));
   await assertFails(getDoc(doc(as("out"), "groups/g1/members/mem")));
-  await assertSucceeds(getDoc(doc(as("out"), "groups/g1/bets/b1"))); // public bet is global by design
+  await assertFails(getDoc(doc(as("out"), "groups/g1/bets/b1/private/stake")));
 });
-test("member can read bets, not others' stakes", async () => {
-  await assertSucceeds(getDoc(doc(as("mem2"), "groups/g1/bets/b1")));
+test("member sees visible stakes on the bet but not private amounts", async () => {
+  const s2 = await assertSucceeds(getDoc(doc(as("mem2"), "groups/g1/bets/b2")));
+  if (s2.data().stake !== 10) throw new Error("visible stake missing");
+  const s1 = await assertSucceeds(getDoc(doc(as("mem2"), "groups/g1/bets/b1")));
+  if (s1.data().stake !== null) throw new Error("private stake leaked on bet");
   await assertFails(getDoc(doc(as("mem2"), "groups/g1/bets/b1/private/stake")));
 });
-test("author and admin can read stake", async () => {
+test("author, admins and superadmin can read a private stake", async () => {
   await assertSucceeds(getDoc(doc(as("mem"), "groups/g1/bets/b1/private/stake")));
   await assertSucceeds(getDoc(doc(as("adm"), "groups/g1/bets/b1/private/stake")));
+  await assertSucceeds(getDoc(doc(as("own"), "groups/g1/bets/b1/private/stake")));
+  await assertSucceeds(getDoc(doc(as("root", { superadmin: true }), "groups/g1/bets/b1/private/stake")));
 });
 
 test("anyone signed in can create a group and become owner (batch)", async () => {
@@ -115,18 +117,23 @@ test("admin removes member but not another admin", async () => {
   await assertFails(deleteDoc(doc(as("mem"), "groups/g1/members/adm")));
 });
 
-test("member creates own bet; cannot spoof author", async () => {
-  const bet = (author) => ({ authorUid: author, authorName: "x", groupId: "g1", createdAt: Timestamp.now(),
-    kickoff: future(), type: "single", odds: 150, book: "dk", status: "pending", public: false,
-    groupAllowsGlobal: true, units: null, legs: [] });
-  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/bets/n1"), bet("mem")));
-  await assertFails(setDoc(doc(as("mem"), "groups/g1/bets/n2"), bet("mem2")));
+test("create bets: stake shape and author are enforced", async () => {
+  const db = as("mem");
+  await assertSucceeds(setDoc(doc(db, "groups/g1/bets/n1"), bet()));                                   // visible stake
+  await assertFails(setDoc(doc(db, "groups/g1/bets/n2"), bet({ authorUid: "mem2" })));                  // spoofed author
+  await assertFails(setDoc(doc(db, "groups/g1/bets/n3"), bet({ private: true, stake: 5 })));            // private must not expose stake
+  await assertFails(setDoc(doc(db, "groups/g1/bets/n4"), bet({ private: false, stake: null })));        // visible needs a stake
+  await assertFails(setDoc(doc(db, "groups/g1/bets/n5"), bet({ stake: -3 })));
+  const b = writeBatch(db);                                                                              // private bet + its stake
+  b.set(doc(db, "groups/g1/bets/n6"), bet({ private: true, stake: null }));
+  b.set(doc(db, "groups/g1/bets/n6/private/stake"), { amount: 40 });
+  await assertSucceeds(b.commit());
 });
-test("cannot claim public when group disallows global", async () => {
-  await env.withSecurityRulesDisabled(async (c) => updateDoc(doc(c.firestore(), "groups/g1"), { allowGlobal: false }));
-  await assertFails(setDoc(doc(as("mem"), "groups/g1/bets/n3"), {
-    authorUid: "mem", authorName: "x", groupId: "g1", createdAt: Timestamp.now(), kickoff: future(),
-    type: "single", odds: 100, book: "dk", status: "pending", public: true, groupAllowsGlobal: true, units: null, legs: [] }));
+test("only the author or an admin can write a private stake", async () => {
+  await assertFails(setDoc(doc(as("mem2"), "groups/g1/bets/b1/private/stake"), { amount: 1 }));
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/bets/b1/private/stake"), { amount: 30 }));
+  await assertSucceeds(setDoc(doc(as("adm"), "groups/g1/bets/b1/private/stake"), { amount: 31 }));
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/bets/b2/private/stake"), { amount: 1 }));         // b2 is not private
 });
 test("author edits before kickoff, not after", async () => {
   await assertSucceeds(updateDoc(doc(as("mem"), "groups/g1/bets/b1"), { odds: 200 }));
@@ -138,14 +145,61 @@ test("grading fields updatable after kickoff by author/admin only", async () => 
   await assertFails(updateDoc(doc(as("mem2"), "groups/g1/bets/b2"), { status: "won" }));
   await assertFails(updateDoc(doc(as("adm"), "groups/g1/bets/b2"), { odds: 999 }));
 });
+test("admin can correct a visible stake but not a private bet stake field", async () => {
+  await assertSucceeds(updateDoc(doc(as("adm"), "groups/g1/bets/b2"), { stake: 12 }));
+  await assertFails(updateDoc(doc(as("adm"), "groups/g1/bets/b1"), { stake: 12 }));
+  await assertFails(updateDoc(doc(as("mem2"), "groups/g1/bets/b2"), { stake: 99 }));
+});
 
-test("global leaderboard: public bets of opted-in groups only", async () => {
-  const db = as("out"); // not a member of anything
-  const q = query(collectionGroup(db, "bets"), where("public", "==", true), where("groupAllowsGlobal", "==", true));
-  const snap = await assertSucceeds(getDocs(q));
-  if (snap.size !== 1) throw new Error("expected 1 public bet, got " + snap.size);
-  await assertFails(getDoc(doc(db, "groups/g1/bets/b1/private/stake")));
-  await assertFails(getDocs(query(collectionGroup(db, "bets")))); // unfiltered list denied
+test("global sharing: author shares a sanitized copy, anyone signed in can read it", async () => {
+  const share = (o = {}) => ({ authorUid: "mem", authorName: "mem", groupId: "g1", createdAt: Timestamp.now(),
+    type: "single", odds: -110, status: "pending", units: null, ...o });
+  await assertSucceeds(setDoc(doc(as("mem"), "sharedBets/b2"), share()));
+  await assertSucceeds(getDoc(doc(as("out"), "sharedBets/b2")));
+  await assertFails(setDoc(doc(as("mem"), "sharedBets/b1"), share({ odds: 999 })));                     // must match the real bet
+  await assertFails(setDoc(doc(as("mem2"), "sharedBets/b2"), share({ authorUid: "mem2" })));            // not their bet
+  await assertFails(setDoc(doc(as("mem"), "sharedBets/b2x"), { ...share(), stake: 10 }));               // no stake field allowed
+  await assertFails(setDoc(doc(as("out"), "sharedBets/zz"), share({ authorUid: "out" })));              // not a member
+});
+test("global sharing needs the group to allow it; admin can take a shared bet down", async () => {
+  await env.withSecurityRulesDisabled(async (c) => updateDoc(doc(c.firestore(), "groups/g1"), { allowGlobal: false }));
+  await assertFails(setDoc(doc(as("mem"), "sharedBets/b2"), { authorUid: "mem", authorName: "mem", groupId: "g1",
+    createdAt: Timestamp.now(), type: "single", odds: -110, status: "pending", units: null }));
+  await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "sharedBets/b2"), { authorUid: "mem", groupId: "g1", odds: -110 }));
+  await assertSucceeds(deleteDoc(doc(as("adm"), "sharedBets/b2")));
+  await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "sharedBets/b2"), { authorUid: "mem", groupId: "g1", odds: -110 }));
+  await assertFails(deleteDoc(doc(as("mem2"), "sharedBets/b2")));
+});
+
+test("pool picks: author only, locked at game start, id must match", async () => {
+  const pick = (o = {}) => ({ authorUid: "mem", mode: "pickem", season: 2026, week: 14, eventId: "e1", teamId: "30", start: future(), createdAt: Timestamp.now(), ...o });
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/poolPicks/pe:mem:e1"), pick()));
+  await assertSucceeds(updateDoc(doc(as("mem"), "groups/g1/poolPicks/pe:mem:e1"), { teamId: "31" }));
+  await assertFails(updateDoc(doc(as("mem2"), "groups/g1/poolPicks/pe:mem:e1"), { teamId: "32" }));    // someone else's pick
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/poolPicks/pe:mem:e2"), pick({ eventId: "e1" }))); // id mismatch
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/poolPicks/pe:mem:e3"), pick({ eventId: "e3", start: past() }))); // already started
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/poolPicks/sv:mem:2026:14"), pick({ mode: "survivor" })));
+  await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "groups/g1/poolPicks/pe:mem:old"), pick({ eventId: "old", start: past() })));
+  await assertFails(updateDoc(doc(as("mem"), "groups/g1/poolPicks/pe:mem:old"), { teamId: "1" }));     // locked
+  await assertFails(deleteDoc(doc(as("mem"), "groups/g1/poolPicks/pe:mem:old")));
+});
+test("squares: admins make boards; each square is claimed once; locked after the draw", async () => {
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/squares/sq2"), { name: "x" }));
+  await assertSucceeds(setDoc(doc(as("adm"), "groups/g1/squares/sq2"), { name: "x" }));
+  const claim = (u, n = 7) => ({ authorUid: u, boardId: "sq1", n, createdAt: Timestamp.now() });
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/squareClaims/sq1_7"), claim("mem")));
+  await assertFails(setDoc(doc(as("mem2"), "groups/g1/squareClaims/sq1_7"), claim("mem2")));            // already taken
+  await assertFails(setDoc(doc(as("mem2"), "groups/g1/squareClaims/sq1_9"), claim("mem2", 8)));         // id must match n
+  await assertSucceeds(deleteDoc(doc(as("mem"), "groups/g1/squareClaims/sq1_7")));
+  await env.withSecurityRulesDisabled(async (c) => updateDoc(doc(c.firestore(), "groups/g1/squares/sq1"), { numbers: [1, 2] }));
+  await assertFails(setDoc(doc(as("mem2"), "groups/g1/squareClaims/sq1_3"), claim("mem2", 3)));          // drawn: locked
+});
+test("flags: any member can keep score; settings are admin only", async () => {
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/flags/flg1"), { mode: "flaggame", flags: 3 }));
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/flags/flg2"), { mode: "other" }));
+  await assertSucceeds(setDoc(doc(as("adm"), "groups/g1/settings/pool"), { hidden: false }));
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/settings/pool"), { hidden: true }));
+  await assertFails(getDoc(doc(as("out"), "groups/g1/flags/flg1")));
 });
 
 test("soft delete by owner, then auto-restore by owner", async () => {
