@@ -30,6 +30,16 @@
                 <select id="profile" required></select>
             </label>
 
+            <div class="import-box" id="import-box" hidden>
+                <div>
+                    <b>Already placed this on another site?</b>
+                    <p class="muted">Upload a screenshot of your bet slip (or paste one) and we'll fill in the form below. Check it over before you place it.</p>
+                </div>
+                <label class="btn ghost file" for="slip-file">Import from screenshot</label>
+                <input type="file" id="slip-file" accept="image/*" hidden>
+            </div>
+            <p class="hint" id="import-status" role="status"></p>
+
             <div class="seg" role="radiogroup" aria-label="Bet type">
                 <button type="button" class="on" data-type="single" role="radio" aria-checked="true">Single</button>
                 <button type="button" data-type="parlay" role="radio" aria-checked="false">Parlay</button>

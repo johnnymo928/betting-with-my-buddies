@@ -390,6 +390,16 @@ legend{font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px}
 .kind-fields{grid-column:1 / -1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .leg-grid select,.leg-grid input{background:var(--panel-2)}
 .leg-grid label[hidden]{display:none}
+.import-box{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#0d1421;border:1px dashed var(--line);border-radius:12px;padding:12px 14px}
+.import-box p{margin:2px 0 0}
+.import-box.busy{opacity:.6;pointer-events:none}
+#import-status:empty{display:none}
+#import-status.warn{color:var(--gold, #fbbf24)}
+#import-status.err{color:var(--red)}
+.leg-custom{flex:1;display:grid;gap:8px;min-width:0}
+.leg-custom input{background:var(--panel-2)}
+.leg-row.unmatched{border-color:rgba(251,191,36,.5)}
+.leg-row .leg-flag{font-size:12px;color:#fbbf24}
 .leg-row .rm{flex:none}
 .leg-row .rm[hidden]{display:none}
 select{appearance:auto;cursor:pointer}

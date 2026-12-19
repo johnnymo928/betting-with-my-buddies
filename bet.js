@@ -141,7 +141,7 @@ function legRow() {
                 const n = e.target.dataset.n;
                 if (n) { q(".f-line").value = n; q(".f-line").focus(); }
             };
-            loadPlayers();
+            st.pl = loadPlayers();
         }
         refreshLines();
     }
@@ -314,8 +314,82 @@ function legRow() {
         if (s) q(".f-stat").value = s;
     }
 
+    /* ----- fill the row from a screenshot import (see importSlip below) ----- */
+    // Returns "ok", "partial" (matched a game but a field is missing) or "none" (nothing to match; caller makes it a text leg)
+    row.applyImport = async leg => {
+        await row.ready;                                    // the row's own first game load must not overwrite what we set
+        if (!leg.league || !leg.kind) return "none";
+        if (leg.kind === "prop" && leg.league !== "nfl") return "none";
+        q(".f-league").value = leg.league;
+        syncKinds();
+        await loadGames();
+
+        const open = st.games.filter(g => !locked(g));
+        let g = open.find(x => gameHit(x, leg));
+        if (!g && leg.kind === "prop" && leg.player) {      // no usable team name: look for the player on the open games' rosters
+            for (const x of open) {
+                const lists = await Promise.all(x.teams.map(t => Live.roster(leg.league, t).catch(() => [])));
+                if (lists.flat().some(p => nameHit(p.name, leg.player))) { g = x; break; }
+            }
+        }
+        if (!g) return "none";
+        q(".f-game").value = String(st.games.indexOf(g));
+        pickGame();
+        q(".f-kind").value = leg.kind;
+        renderFields();
+
+        let missing = false;
+        const setLine = (value) => {
+            const el = q(".f-line");
+            if (value == null) { missing = true; return; }
+            el.value = value; el.dataset.touched = "1";
+        };
+        const pickTeam = () => {
+            const t = g.teams.find(x => teamHit(x, leg.team));
+            if (t) q(".f-team").value = t.id;
+            return !!t;
+        };
+
+        if (leg.kind === "spread" || leg.kind === "ml" || leg.kind === "teamtotal") {
+            if (!pickTeam()) return "none";
+            if (leg.kind === "spread") setLine(leg.line);
+            if (leg.kind === "teamtotal") { q(".f-side").value = leg.side === "under" ? "under" : "over"; setLine(leg.line); }
+        } else if (leg.kind === "total") {
+            q(".f-side").value = leg.side === "under" ? "under" : "over";
+            setLine(leg.line);
+        } else {                                            // prop
+            await st.pl;
+            const p = st.players.find(x => nameHit(x.name, leg.player));
+            if (!p) return "none";
+            q(".f-player").value = p.id;
+            if (leg.stat && Live.statDef(leg.stat)) q(".f-stat").value = leg.stat; else suggestStat();
+            q(".f-side").value = ["over", "under", "atleast"].includes(leg.side) ? leg.side : "over";
+            syncAtLeast();
+            setLine(leg.line);
+        }
+        refreshLines();
+        return missing ? "partial" : "ok";
+    };
+
+    // a leg that could not be matched to a real game is kept as plain text (it can still be graded by hand)
+    row.setCustom = (text, why) => {
+        row._custom = true;
+        row.classList.add("unmatched");
+        q(".leg-grid").style.display = "none";
+        const box = document.createElement("div");
+        box.className = "leg-custom";
+        box.innerHTML = `<span class="leg-flag">${esc(why)}</span><input class="f-custom" maxlength="160" aria-label="Bet description">`;
+        box.querySelector("input").value = text;
+        row.insertBefore(box, q(".rm"));
+    };
+
     /* ----- read the row back as a leg ----- */
     row.getLeg = () => {
+        if (row._custom) {
+            const t = row.querySelector(".f-custom").value.trim();
+            if (!t) throw new Error("Describe every leg.");
+            return { text: t };
+        }
         const kind = q(".f-kind").value;
         const g = st.game;
         if (!g) throw new Error("Pick a game for every leg.");
@@ -380,8 +454,34 @@ function legRow() {
     q(".rm").onclick = () => { row.remove(); syncLegs(); };
 
     renderFields();
-    loadGames();
+    row.ready = loadGames();
     return row;
+}
+
+/* ---------- Name matching for screenshot import ---------- */
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+// "Kansas City Chiefs", "Chiefs" and "KC" all match the same team
+function teamHit(t, name) {
+    const n = norm(name);
+    if (n.length < 2) return false;
+    if (norm(t.abbr) === n) return true;
+    return [t.name, t.full].some(x => { x = norm(x); return x.length >= 3 && n.length >= 3 && (x === n || n.includes(x) || x.includes(n)); });
+}
+// a game matches when every team the slip names is one of its two teams (and two names are two different teams)
+function gameHit(g, leg) {
+    const names = [leg.team, leg.opponent].filter(Boolean);
+    if (!names.length) return false;
+    const used = new Set();
+    return names.every(n => { const i = g.teams.findIndex((t, k) => !used.has(k) && teamHit(t, n)); if (i >= 0) used.add(i); return i >= 0; });
+}
+// exact name, or same last name with a matching first initial ("J. Allen" = "Josh Allen")
+function nameHit(a, b) {
+    const x = norm(a).split(" "), y = norm(b).split(" ");
+    if (!x[0] || !y[0]) return false;
+    if (x.join(" ") === y.join(" ")) return true;
+    const sfx = /^(jr|sr|ii|iii|iv)$/;
+    const lx = x.filter(w => !sfx.test(w)).pop(), ly = y.filter(w => !sfx.test(w)).pop();
+    return lx === ly && x[0][0] === y[0][0];
 }
 
 function syncLegs() {
@@ -433,6 +533,87 @@ function preview() {
 }
 $("stake").oninput = $("odds").oninput = preview;
 
+/* ---------- Import from a screenshot ----------
+   The picture is shrunk here, sent to the Apps Script (which asks Claude to read it), and the
+   result only fills in the form. Nothing is saved until the person reviews it and taps Place Bet. */
+const importBox = $("import-box"), importStatus = $("import-status");
+importBox.hidden = typeof SHEET_URL === "undefined" || !SHEET_URL;      // needs the shared backend
+const say = (text, cls = "") => { importStatus.textContent = text; importStatus.className = "hint " + cls; };
+
+async function shrinkImage(file) {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+
+const IMPORT_ERRORS = {
+    no_key: "Screenshot import isn't set up yet. An admin needs to add the API key to the Apps Script.",
+    rate_limited: "Lots of imports this hour. Try again in a bit, or enter the bet by hand.",
+    not_a_slip: "That doesn't look like a bet slip. Try a screenshot that shows the selection, odds and stake.",
+    bad_image: "Couldn't use that image. Try a regular screenshot (PNG or JPG).",
+    read_failed: "Couldn't read that screenshot. Try again, or enter the bet by hand."
+};
+
+async function importSlip(file) {
+    if (!file || !file.type.startsWith("image/")) return say("Pick an image file.", "err");
+    importBox.classList.add("busy");
+    say("Reading your screenshot…");
+    try {
+        let image;
+        try { image = await shrinkImage(file); } catch { return say("Couldn't open that image. Try a PNG or JPG screenshot.", "err"); }
+        const res = await fetch(SHEET_URL, {
+            method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ secret: SHEET_SECRET, action: "parseSlip", image, mediaType: "image/jpeg" })
+        });
+        const r = await res.json();
+        if (!r.ok) return say(IMPORT_ERRORS[r.error] || "Screenshot import failed. Try again, or enter the bet by hand.", "err");
+        await applySlip(r.slip);
+    } catch (e) {
+        console.error(e);
+        say("Screenshot import failed. Check your connection and try again.", "err");
+    } finally {
+        importBox.classList.remove("busy");
+        $("slip-file").value = "";
+    }
+}
+
+async function applySlip(slip) {
+    document.querySelector(`.seg button[data-type="${slip.type}"]`).click();
+    $("legs").innerHTML = "";
+    const rows = slip.legs.map(() => { const r = legRow(); $("legs").appendChild(r); return r; });
+    syncLegs();
+
+    const results = await Promise.all(rows.map((r, i) => r.applyImport(slip.legs[i]).catch(e => { console.error(e); return "none"; })));
+    results.forEach((res, i) => {
+        if (res === "none") rows[i].setCustom(slip.legs[i].description || "", "Couldn't match this to an upcoming game. It will be saved as text, so mark it won or lost yourself.");
+    });
+
+    if (slip.stake != null) $("stake").value = slip.stake;
+    if (slip.odds != null) $("odds").value = slip.odds; else if (slip.type === "parlay") $("odds").value = "";
+    if (slip.book && [...$("book").options].some(o => o.value === slip.book)) $("book").value = slip.book;
+    preview();
+
+    const todo = [];
+    const loose = results.filter(r => r === "none").length, part = results.filter(r => r === "partial").length;
+    if (loose) todo.push(`${loose} leg${loose > 1 ? "s" : ""} couldn't be matched to a game (shown in yellow)`);
+    if (part) todo.push(`${part} leg${part > 1 ? "s are" : " is"} missing a line`);
+    if (slip.stake == null) todo.push("add your stake");
+    if (slip.odds == null) todo.push("add the odds");
+    if (slip.notes) todo.push(slip.notes);
+    say(`Imported ${slip.legs.length} leg${slip.legs.length > 1 ? "s" : ""}. Check everything below, then place the bet.` +
+        (todo.length ? " To check: " + todo.join("; ") + "." : ""), todo.length ? "warn" : "");
+    importBox.scrollIntoView({ block: "nearest" });
+}
+
+$("slip-file").onchange = e => importSlip(e.target.files[0]);
+document.addEventListener("paste", e => {                           // Ctrl+V / long-press paste of a copied screenshot
+    const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith("image/"));
+    if (f && !importBox.hidden && !form.hidden) { e.preventDefault(); importSlip(f); }
+});
+
 /* ---------- Submit ---------- */
 form.onsubmit = e => {
     e.preventDefault();
@@ -447,10 +628,11 @@ form.onsubmit = e => {
             book: $("book").value,
             legs: [...$("legs").children].map(r => {
                 const l = r.getLeg();
-                return l.pick.live ? { ...l, text: `${l.text} [LIVE at ${l.pick.scoreAtBet}, ${l.pick.clockAtBet}]` } : l;
+                return l.pick?.live ?{ ...l, text: `${l.text} [LIVE at ${l.pick.scoreAtBet}, ${l.pick.clockAtBet}]` } : l;
             })
         });
         localStorage.setItem("bwmb.lastProfile", $("profile").value);
+        say("");
         $("legs").innerHTML = ""; $("stake").value = ""; $("private").checked = false;
         syncLegs(); preview(); renderBets(); liveTick();
     } catch (err) {
