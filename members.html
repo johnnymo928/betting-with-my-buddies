@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261222e">
+    <link rel="stylesheet" href="style.css?v=20261222f">
 </head>
 <body>
 <header class="topbar">
@@ -43,12 +43,8 @@
         <p class="hint" id="invite-note" role="status"></p>
     </section>
 
-    <section class="panel" id="owner-panel" hidden>
-        <div class="panel-head"><h2><span class="tag tag-gold">OWNER</span> Group settings</h2></div>
-        <form id="name-form" class="form inline">
-            <label>Group name <input type="text" id="g-name" maxlength="60"></label>
-            <button class="btn" type="submit">Rename</button>
-        </form>
+    <section class="panel" id="sports-panel" hidden>
+        <div class="panel-head"><h2><span class="tag">SPORTS</span> Sports this group plays</h2></div>
         <fieldset class="sport-set" id="g-sports"><legend>Sports</legend>
                 <label class="check"><input type="checkbox" name="g-sports" value="nfl"> NFL (pro football)</label>
                 <label class="check"><input type="checkbox" name="g-sports" value="ncaaf"> College football</label>
@@ -59,6 +55,15 @@
                 <label class="check"><input type="checkbox" name="g-sports" value="soccer"> Soccer (Premier League, MLS, Champions League, World Cup)</label>
         </fieldset>
         <p class="hint">Each sport is shown on its own. Turning one off hides it; its old bets are kept and come back if you turn it on again. Squares can use any sport.</p>
+        <p class="form-error" id="sports-msg" role="status"></p>
+    </section>
+
+    <section class="panel" id="owner-panel" hidden>
+        <div class="panel-head"><h2><span class="tag tag-gold">OWNER</span> Group settings</h2></div>
+        <form id="name-form" class="form inline">
+            <label>Group name <input type="text" id="g-name" maxlength="60"></label>
+            <button class="btn" type="submit">Rename</button>
+        </form>
         <label class="check"><input type="checkbox" id="g-global"> Let members share bets on the global leaderboard</label>
         <p class="hint">Bets stay private unless their owner also chooses to share them. Stakes are never shared.</p>
         <hr class="rule">
@@ -72,7 +77,7 @@
     </section>
 </main>
 
-<script src="firebase-config.js?v=20261222e"></script>
-<script type="module" src="members.js?v=20261222e"></script>
+<script src="firebase-config.js?v=20261222f"></script>
+<script type="module" src="members.js?v=20261222f"></script>
 </body>
 </html>

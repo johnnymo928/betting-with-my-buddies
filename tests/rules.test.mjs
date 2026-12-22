@@ -273,3 +273,12 @@ test("a group made before sports existed can still be renamed and can then choos
   await assertSucceeds(updateDoc(doc(db, "groups/old1"), { name: "Old renamed" }));
   await assertSucceeds(updateDoc(doc(db, "groups/old1"), { sports: ["nfl", "ncaaf"] }));
 });
+
+test("an admin can change the group's sports but nothing else; a member cannot", async () => {
+  await assertSucceeds(updateDoc(doc(as("adm"), "groups/g1"), { sports: ["nfl", "soccer"] }));
+  await assertFails(updateDoc(doc(as("adm"), "groups/g1"), { sports: [] }));
+  await assertFails(updateDoc(doc(as("adm"), "groups/g1"), { sports: ["curling"] }));
+  await assertFails(updateDoc(doc(as("adm"), "groups/g1"), { name: "Renamed by admin" }));
+  await assertFails(updateDoc(doc(as("adm"), "groups/g1"), { allowGlobal: false }));
+  await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { sports: ["nfl"] }));
+});

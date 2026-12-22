@@ -32,6 +32,7 @@ onAuthStateChanged(auth, async u => {
     $("gname").textContent = group.name;
     ["req-panel", "mem-panel", "invite-panel"].forEach(id => $(id).hidden = false);
     $("owner-panel").hidden = myRole !== "owner";
+    $("sports-panel").hidden = false;                         // owners and admins (this page is already limited to them)
     $("g-name").value = group.name;
     $("g-global").checked = !!group.allowGlobal;
     const legacy = group.sports || (group.sport === "basketball" ? ["nba", "ncaab"] : group.sport && group.sport !== "football" ? [group.sport] : ["nfl", "ncaaf"]);
@@ -142,9 +143,9 @@ $("name-form").onsubmit = async e => {
 $("g-sports").onchange = async e => {
     fail("owner-error", "");
     const sports = [...document.querySelectorAll('input[name="g-sports"]:checked')].map(x => x.value);
-    if (!sports.length) { e.target.checked = true; return fail("owner-error", "A group needs at least one sport."); }
-    try { await updateDoc(doc(db, "groups", gid), { sports }); group.sports = sports; }
-    catch { e.target.checked = !e.target.checked; fail("owner-error", "Couldn't change the sports."); }
+    if (!sports.length) { e.target.checked = true; return fail("sports-msg", "A group needs at least one sport."); }
+    try { await updateDoc(doc(db, "groups", gid), { sports }); group.sports = sports; fail("sports-msg", "Saved."); }
+    catch { e.target.checked = !e.target.checked; fail("sports-msg", "Couldn't change the sports."); }
 };
 $("g-global").onchange = async e => {
     fail("owner-error", "");

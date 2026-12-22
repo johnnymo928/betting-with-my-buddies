@@ -107,8 +107,11 @@ service cloud.firestore {
                   && request.resource.data.deletedAt == null
                   && request.resource.data.deletedBy == null)
             ))
-        // Admins may only reset the invite code.
-        || (adminOfActive(gid) && only(['inviteCode']))
+        // Admins may reset the invite code and choose the group's sports (nothing else).
+        || (adminOfActive(gid) && only(['inviteCode', 'sports'])
+            && (!('sports' in request.resource.data)
+                || (request.resource.data.sports is list && request.resource.data.sports.size() >= 1
+                    && request.resource.data.sports.hasOnly(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb', 'soccer']))))
       );
 
       allow delete: if isSuper();
