@@ -29,9 +29,8 @@
         sw.className = "sport-switch";
         sw.innerHTML = `Sport <select aria-label="Choose a sport">${Store.sports().map(s => `<option value="${s}" ${s === Store.view() ? "selected" : ""}>${Store.SPORTS[s].short}</option>`).join("")}</select>`;
         sw.querySelector("select").onchange = e => Store.setView(e.target.value);
-        nav.after(sw);
-        const bar0 = document.querySelector(".topbar");
-        if (bar0 && !sw.parentNode) bar0.appendChild(sw);
+        const stack0 = document.querySelector(".topbar .topright");     // sits with the group line and clock, not in the page
+        if (stack0) stack0.prepend(sw); else nav.after(sw);
     }
     window.addEventListener("storage", draw);          // fires when the data changes
     const bar = document.querySelector(".topbar");

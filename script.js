@@ -37,6 +37,8 @@ const VIEW = Store.view();
 const isActive = key => key === "more" ? !["nfl", "ncaaf"].includes(VIEW) : key === VIEW;     // NFL and NCAAF have their own panels
 if (isActive("more")) { FEEDS.more.leagues = Store.SPORTS[VIEW].leagues; FEEDS.more.label = Store.SPORTS[VIEW].short; }
 const $ = id => document.getElementById(id);
+// only one scores panel shows at a time now, so it takes the full width instead of leaving an empty column
+if (["nfl", "ncaaf"].includes(VIEW)) $(FEEDS[VIEW].container).closest("section").classList.add("panel-wide");
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
