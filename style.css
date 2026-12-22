@@ -911,8 +911,14 @@ input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--te
 }
 .tv-btn{margin-left:0}
 body.tv{padding-left:0!important;font-size:120%}
-body.tv .sidenav,body.tv .topbar .qr,body.tv .version,body.tv .slip-actions,body.tv .add-bet{display:none!important}
+body.tv .sidenav,body.tv .version,body.tv .slip-actions,body.tv .add-bet{display:none!important}
 body.tv .game{padding:16px 18px}
 body.tv .game .team .name{font-size:1.15em}
 body.tv .game .score{font-size:1.5em}
 body.tv .ticker{left:0!important}
+
+/* TV mode keeps the QR code, bigger, so people can walk up and scan it */
+body.tv .topbar .qr{display:flex!important}
+body.tv .qr-code{width:150px;height:150px;padding:10px}
+body.tv .qr-label{font-size:15px;max-width:110px}
+body.tv .topbar.has-qr{padding-right:300px;min-height:190px}

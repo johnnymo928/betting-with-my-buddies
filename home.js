@@ -207,7 +207,7 @@ $("join-form").addEventListener("submit", async ev => {
                 const p = getPending().filter(x => x.gid !== gid);
                 p.push({ gid, code });
                 setPending(p);
-                $("join-code").value = "";
+                $("join-code").value = ""; try { sessionStorage.removeItem("bwmb.join"); } catch (e) {}
                 checkPending();
             }
         }
@@ -288,3 +288,11 @@ function drawLeaderboard() {
 }
 
 if (usingEmulator) document.title += " (emulator)";
+
+// arriving from the group's QR code: keep the invite code through sign-in and fill it in
+{
+    const j = new URLSearchParams(location.search).get("join");
+    if (j) { try { sessionStorage.setItem("bwmb.join", j); } catch (e) {} }
+    let saved = null; try { saved = sessionStorage.getItem("bwmb.join"); } catch (e) {}
+    if (saved && $("join-code")) $("join-code").value = saved.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+}

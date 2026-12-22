@@ -477,7 +477,10 @@ setInterval(updateClock, 1000);
     const box = $("qr-code");
     if (!box || typeof qrcode === "undefined") return;
     try {
-        const url = new URL("bet.html", location.href).href;      // follows the site's address, even if it moves
+        // Scanning joins the group: the home page opens with the invite code filled in (an admin still approves each request)
+        const code = Store.group().inviteCode;
+        const url = code ? new URL("index.html?join=" + encodeURIComponent(code), location.href).href : new URL("bet.html", location.href).href;
+        if (code) { $("qr").href = url; $("qr").setAttribute("aria-label", "Scan to join the group"); $("qr").querySelector(".qr-label").innerHTML = "Scan to<br>join the group"; }
         const qr = qrcode(0, "M");                               // size picked automatically, medium error correction
         qr.addData(url);
         qr.make();
