@@ -43,7 +43,8 @@ const used = new Set();
 snap.bets.forEach(b => used.add(b.profileId));
 snap.comments.forEach(c => used.add(c.profileId));
 snap.picks.forEach(p => { if (p.profileId && p.profileId !== "_") used.add(p.profileId); });
-const people = snap.profiles.filter(p => used.has(p.id));
+const partial = !!arg("partial");                      // only migrate people who have an email in --emails; re-run later for the rest
+const people = snap.profiles.filter(p => used.has(p.id) && (!partial || emails[p.id]));
 const owner = arg("owner") || people[0]?.id;
 const admins = new Set(String(arg("admins", "")).split(",").filter(Boolean));
 if (!people.some(p => p.id === owner)) { console.error("--owner must be a migrated profileId."); process.exit(1); }
@@ -51,12 +52,15 @@ console.log(`Migrating ${people.length} of ${snap.profiles.length} profiles into
 people.forEach(p => console.log("  -", p.name, p.id === owner ? "(owner)" : admins.has(p.id) ? "(admin)" : ""));
 
 const emailFor = p => emails[p.id] || (emulator ? `${p.name.toLowerCase().replace(/[^a-z0-9]+/g, ".")}.${p.id.slice(-4)}@example.test` : null);
-if (prod) {
+if (prod && !partial) {
     const missing = people.filter(p => !emails[p.id]);
     if (missing.length) { console.error("No email for: " + missing.map(p => p.name).join(", ")); process.exit(1); }
 }
 
 /* ---------- accounts ---------- */
+// --extra-admins "email=Display Name,email=Display Name": people with no old profile who are admins from day one
+const extras = String(arg("extra-admins", "")).split(",").filter(Boolean).map(x => { const [email, ...n] = x.split("="); return { email: email.trim(), name: n.join("=").trim() || email.split("@")[0] }; });
+const extraUid = {};
 const uidOf = {};
 for (const p of people) {
     const email = emailFor(p);
@@ -64,6 +68,13 @@ for (const p of people) {
     try { u = await auth.getUserByEmail(email); }
     catch { u = await auth.createUser({ email, displayName: p.name, password: crypto.randomBytes(24).toString("base64url"), emailVerified: false }); }
     uidOf[p.id] = u.uid;
+}
+
+for (const x of extras) {
+    let u;
+    try { u = await auth.getUserByEmail(x.email); }
+    catch { u = await auth.createUser({ email: x.email, displayName: x.name, password: crypto.randomBytes(24).toString("base64url"), emailVerified: false }); }
+    extraUid[x.email] = u.uid;
 }
 
 /* ---------- helpers copied from the site's data layer ---------- */
@@ -87,6 +98,13 @@ for (const p of people) {
     put(G.collection("members").doc(uid), { role, profileName: p.name, joinedAt: ts(t0) });
     put(db.doc(`users/${uid}`), { displayName: p.name, email: emailFor(p), createdAt: ts(now), shareDefault: false });
     put(db.doc(`users/${uid}/memberships/${GID}`), { role, groupName: GNAME, joinedAt: ts(t0) });
+}
+
+for (const x of extras) {
+    const uid = extraUid[x.email];
+    put(G.collection("members").doc(uid), { role: "admin", profileName: x.name, joinedAt: ts(now) });
+    put(db.doc(`users/${uid}`), { displayName: x.name, email: x.email, createdAt: ts(now), shareDefault: false });
+    put(db.doc(`users/${uid}/memberships/${GID}`), { role: "admin", groupName: GNAME, joinedAt: ts(now) });
 }
 
 /* ---------- bets ---------- */
@@ -151,5 +169,12 @@ fs.mkdirSync(out.split("/").slice(0, -1).join("/") || ".", { recursive: true });
 fs.writeFileSync(out, JSON.stringify({ project: PROJECT, groupId: GID, inviteCode: code, uids: uidOf }, null, 2));
 console.log(`Done: ${writes.length} documents written. Bets ${snap.bets.filter(b => uidOf[b.profileId]).length}, comments ${snap.comments.length}, pool picks ${stats.pool}, flags ${stats.flags}, squares ${stats.squares}/${stats.claims}.`);
 if (missingStakes) console.log(`NOTE: ${missingStakes} private bet(s) have no stake amount (pass --private-stakes). Their stake will show as hidden until it is added.`);
+if (arg("reset-links")) {
+    const links = {};
+    const all = [...people.map(p => [p.name, emailFor(p)]), ...extras.map(x => [x.name, x.email])];
+    for (const [name, email] of all) links[email] = { name, link: await auth.generatePasswordResetLink(email, { url: arg("continue-url", "https://bettinwithbuddies.com/") }) };
+    fs.writeFileSync("out/reset-links.json", JSON.stringify(links, null, 2));
+    console.log("Reset links saved to out/reset-links.json (keep private).");
+}
 console.log("Group id:", GID, " invite code:", code, " uid map saved to", out);
 
