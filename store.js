@@ -27,7 +27,7 @@ const Store = (() => {
     const stakes = {};                              // private stakes we are allowed to see: betId -> amount
     const stakeAsked = new Set();
     let sharedMine = new Map();                     // our sharedBets copies: id -> data
-    let cache = null, syncStatus = "connecting", pendingN = 0;
+    let cache = null, syncStatus = "connecting", pendingN = 0, lastError = "";
     const statusListeners = [];
     const setStatus = s => { syncStatus = s; statusListeners.forEach(f => f(s)); };
     const DEL = Symbol("deleted");
@@ -487,7 +487,7 @@ const Store = (() => {
 
         const want = new Set(["group", ...COLL]);
         const got = () => { if (want.size === 0 && !ready.done) { ready.done = true; resolveReady(); setStatus("synced"); } };
-        const fail = (c, e) => { console.error("listen", c, e); if (e?.code === "permission-denied" && c === "group") return goHome("That group isn't available."); setStatus("error"); };
+        const fail = (c, e) => { console.error("listen", c, e); lastError = c + ": " + (e?.code || e?.message || "error"); if (e?.code === "permission-denied" && c === "group") return goHome("That group isn't available."); setStatus("error"); };
 
         F.onSnapshot(F.doc(F.db, "groups", gid), s => {
             gdoc = s.data();
@@ -528,7 +528,7 @@ const Store = (() => {
     start().catch(e => { console.error("store start", e); toast("Couldn't start. Check your connection and reload."); });
 
     return {
-        ready, sync: { enabled: true, status: () => syncStatus, pending: () => pendingN, onStatus: f => statusListeners.push(f), pull: async () => {} },
+        ready, sync: { enabled: true, status: () => syncStatus, lastError: () => lastError, pending: () => pendingN, onStatus: f => statusListeners.push(f), pull: async () => {} },
         COLORS, esc, uid, me, group, SPORTS, sports, view: viewSport, setView, allowsLeague, betSports, isAdmin, isOwner, canGrade, signOut,
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment,

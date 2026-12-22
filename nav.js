@@ -62,7 +62,7 @@
     const show = s => {
         const n = Store.sync.pending();
         el.textContent = s === "error"
-            ? (n ? `Offline \u00b7 ${n} change${n > 1 ? "s" : ""} waiting` : "Offline \u00b7 retrying")
+            ? (n ? `Offline \u00b7 ${n} change${n > 1 ? "s" : ""} waiting` : "Offline \u00b7 retrying") + (Store.sync.lastError() ? ` (${Store.sync.lastError()})` : "")
             : (LABEL[s] || s);
         el.dataset.state = s;
     };

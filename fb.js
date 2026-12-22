@@ -2,11 +2,13 @@
 // On localhost with ?emulator=1 (remembered for the tab) it talks to the local emulators, never to production.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAuth, connectAuthEmulator } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
-import { getFirestore, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+import { initializeFirestore, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+// Safari on iPads (and some networks, VPNs and content blockers) can't keep Firestore's default streaming connection open and
+// report "offline". Auto-detect lets the SDK fall back to plain long-polling there, which works everywhere.
+export const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 
 const local = ["localhost", "127.0.0.1"].includes(location.hostname);
 if (local && new URLSearchParams(location.search).has("emulator")) sessionStorage.setItem("bwmb.emulator", "1");
