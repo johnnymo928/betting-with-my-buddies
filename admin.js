@@ -10,7 +10,7 @@ function showGate() {
 }
 function showTools() {
     $("gate").hidden = true; $("tools").hidden = false;
-    renderBets(); renderComments(); renderPool(); renderSquares(); loadSqGames();
+    renderBets(); renderComments(); renderPool(); renderSquares(); loadSqGames(); renderReset();
     $("members-link").href = "members.html?g=" + encodeURIComponent(Store.group().id);
     $("odds-panel").hidden = !Odds.enabled;                     // hidden while odds are off
     if (Odds.enabled) checkOdds();
@@ -182,6 +182,7 @@ function renderSquares() {
             <div class="row-btns">
                 <button class="btn primary" data-act="draw" type="button">${b.numbers ? "Redraw numbers" : "Draw numbers &amp; lock"}</button>
                 ${b.numbers ? `<button class="btn ghost" data-act="clear" type="button">Clear numbers (reopen)</button>` : ""}
+                <button class="btn ghost" data-act="wipe" type="button">Clear all squares</button>
                 <button class="btn danger" data-act="del" type="button">Delete board</button>
             </div>
             <div class="hint">${b.league ? "Scores come from ESPN. " : ""}Type a score here to override it (or to call the interval by hand):</div>
@@ -198,6 +199,9 @@ $("sq-list").onclick = e => {
     else if (act === "draw") {
         if (b.numbers && !confirm("Draw new numbers? The old ones are lost.")) return;
         Store.saveSquareBoard({ ...b, numbers: { away: shuffle(), home: shuffle() } });
+    } else if (act === "wipe") {
+        const n = Object.keys(Store.squareClaims(id)).length;
+        if (confirm(`Clear all ${n} claimed square${n === 1 ? "" : "s"} on "${b.name}" and reopen it? Everyone can pick again. This can't be undone.`)) Store.clearSquareClaims(id);
     } else if (act === "clear") Store.saveSquareBoard({ ...b, numbers: null, drawAt: null });          // reopened by hand, so no auto-draw
     renderSquares();
 };
@@ -210,6 +214,40 @@ $("sq-list").onchange = e => {
     Store.saveSquareBoard({ ...b, manual });
 };
 window.addEventListener("storage", () => { if (!$("tools").hidden && !$("sq-list").contains(document.activeElement)) renderSquares(); });
+
+/* ---------- Reset side games ---------- */
+function renderReset() {
+    const games = Store.recs("flaggame").filter(g => !g.deleted).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    $("reset-flags").innerHTML = games.length ? games.map(g => {
+        const n = Store.recs("flagplayer").filter(p => p.gameId === g.id && !p.removed).length;
+        return `<div class="sq-admin" data-id="${esc(g.id)}">
+            <div><b>${esc(g.name)}</b> <span class="muted">· ${g.flags || 0} flags · ${n} players${g.winner ? " · winner: " + esc(g.winner.name) : ""}</span></div>
+            <div class="row-btns">
+                <button class="btn ghost" data-fl="reset" type="button">Reset count &amp; winner</button>
+                <button class="btn ghost" data-fl="players" type="button">Remove all players</button>
+                <button class="btn danger" data-fl="delete" type="button">Delete game</button>
+            </div></div>`;
+    }).join("") : `<div class="empty">No flag games yet.</div>`;
+    const sv = Store.picks().filter(p => p.mode === "survivor").length, pe = Store.picks().filter(p => p.mode === "pickem").length;
+    $("reset-pool-note").textContent = `Pool picks saved: ${sv} Survivor, ${pe} Pick'em. Clearing removes them for everyone; the pool itself stays as it is.`;
+}
+$("reset-flags").onclick = e => {
+    const act = e.target.dataset.fl; if (!act) return;
+    const id = e.target.closest(".sq-admin").dataset.id, g = Store.recs("flaggame").find(x => x.id === id);
+    const n = Store.recs("flagplayer").filter(p => p.gameId === id).length;
+    if (act === "reset" && confirm(`Reset "${g.name}"? The flag count goes to 0, the winner is cleared, and ESPN auto-count is turned off. Players stay.`)) Store.resetFlagGame(id);
+    else if (act === "players" && confirm(`Remove all ${n} players from "${g.name}"? This can't be undone.`)) Store.deleteFlagPlayers(id);
+    else if (act === "delete" && confirm(`Delete "${g.name}" and its ${n} players? This can't be undone.`)) { Store.deleteFlagPlayers(id); Store.deleteRec(id); }
+    renderReset();
+};
+document.querySelector("[data-pool]").parentElement.addEventListener("click", async e => {
+    const mode = e.target.dataset.pool; if (!mode) return;
+    const n = Store.picks().filter(p => p.mode === mode).length, label = mode === "survivor" ? "Survivor" : "Pick'em";
+    if (!n) { $("reset-msg").textContent = `No ${label} picks to clear.`; return; }
+    if (!confirm(`Clear all ${n} ${label} picks for everyone? This can't be undone.`)) return;
+    await Store.clearPoolPicks(mode); $("reset-msg").textContent = `Cleared ${n} ${label} picks.`; renderReset();
+});
+window.addEventListener("storage", () => { if (!$("tools").hidden) renderReset(); });
 
 if (Store.isAdmin()) showTools(); else showGate();
 window.addEventListener("storage", () => {

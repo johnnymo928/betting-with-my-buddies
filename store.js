@@ -107,6 +107,15 @@ const Store = (() => {
         });
     }
 
+    // delete many documents of one collection (admin resets): shown locally at once, removed in batches of 400
+    function deleteMany(c, ids) {
+        if (!ids.length) return Promise.resolve();
+        const chunks = []; for (let i = 0; i < ids.length; i += 400) chunks.push(ids.slice(i, i + 400));
+        return run(ids.map(id => [c, id, DEL]), async () => {
+            for (const part of chunks) { const w = F.writeBatch(F.db); part.forEach(id => w.delete(ref(c, id))); await w.commit(); }
+        });
+    }
+
     /* ---------- Profiles (the group's members) ---------- */
     const profiles = () => build().members.slice();
     const profile = id => build().members.find(p => p.id === id);
@@ -293,6 +302,12 @@ const Store = (() => {
         run([["poolPicks", id, DEL]], () => F.deleteDoc(ref("poolPicks", id)));
     }
 
+    // admin: clear pool picks. mode "survivor" or "pickem" (or "both"), optionally for one season only
+    function clearPoolPicks(mode, season) {
+        const ids = picks().filter(p => (mode === "both" || p.mode === mode) && (season == null || p.season === season)).map(p => p.id);
+        return deleteMany("poolPicks", ids).then(() => ids.length);
+    }
+
     /* ---------- Flags ---------- generic shared records, one per flag game / player */
     const recs = mode => build().flags.filter(p => p.mode === mode);
     function putRec(r) {
@@ -300,6 +315,15 @@ const Store = (() => {
         run([["flags", id, d]], () => F.setDoc(ref("flags", id), d));
         return { ...d, id };
     }
+
+    function deleteRec(id) { run([["flags", id, DEL]], () => F.deleteDoc(ref("flags", id))); }                 // admin
+    // admin: empty a flag game for a do-over. Zero the count and winner, and stop ESPN from filling the count back in.
+    function resetFlagGame(id) {
+        const g = recs("flaggame").find(x => x.id === id); if (!g) return;
+        const { id: _i, ...rest } = g;
+        putRec({ ...rest, id, flags: 0, winner: null, autoSync: false });
+    }
+    const deleteFlagPlayers = gameId => deleteMany("flags", recs("flagplayer").filter(p => p.gameId === gameId).map(p => p.id));   // admin
 
     /* ---------- Squares boards ----------
        board = { id, name, price, league, gameId, away, home, start, intervals, numbers: null | { away: [..], home: [..] }, manual, drawAt }
@@ -336,6 +360,12 @@ const Store = (() => {
         const id = `${bid}_${n}`;
         if (squareClaims(bid)[n] !== uidNow && !isAdmin()) return;
         run([["squareClaims", id, DEL]], () => F.deleteDoc(ref("squareClaims", id)));
+    }
+    // admin: take every claimed square off a board and reopen it (numbers cleared, so people can pick again)
+    function clearSquareClaims(bid) {
+        const b = squareBoard(bid); if (!b) return;
+        deleteMany("squareClaims", build().claims.filter(c => c.boardId === bid).map(c => c.id));
+        saveSquareBoard({ ...b, numbers: null, drawAt: null, manual: {} });
     }
     function deleteSquareBoard(bid) {                                  // admin
         const mine = build().claims.filter(c => c.boardId === bid);
@@ -477,8 +507,8 @@ const Store = (() => {
         COLORS, esc, uid, me, group, isAdmin, isOwner, canGrade, signOut,
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment,
-        picks, setPick, clearPick, poolHidden, setPoolHidden, recs, putRec,
-        squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard,
+        picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
+        squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
         bets, removedBets, addBet, setLegStatus, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
         betStatus, betProfit, multiplier, exposure, fmtOdds, money, unitsOf,
         shareBet, isShared, sendFeedback, feedbackList, setFeedbackStatus,
