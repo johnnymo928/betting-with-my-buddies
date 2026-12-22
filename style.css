@@ -783,3 +783,19 @@ input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--te
 
 /* keep the tagline on one line so the logo block is the same height on every page (the menu below it then lines up) */
 .brand .tagline{white-space:nowrap}
+
+/* Portrait iPad and phones: a compact header. Smaller logo, tighter spacing, and the menu on ONE row (it scrolls sideways if it ever
+   runs out of room) instead of wrapping to two lines, so more of the page fits on screen. */
+@media (max-width:860px){
+    .topbar{padding:8px 0 6px;gap:6px;row-gap:6px}
+    .brand .logo-mark{height:54px;width:auto}
+    .brand > div{margin-left:-26px}
+    .brand h1{font-size:clamp(20px,5vw,26px)}
+    .brand .tagline{font-size:10px;margin-top:3px;letter-spacing:.14em}
+    .topbar.has-nav .topright{gap:2px 12px;font-size:12px}
+    .topbar.has-nav .whoami{font-size:12px}
+    .topbar.has-nav .sport-switch select{padding:3px 24px 3px 10px;font-size:12px}
+    .nav{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:3px}
+    .nav::-webkit-scrollbar{display:none}
+    .nav a{white-space:nowrap;padding:6px 11px;font-size:12.5px;flex:none}
+}
