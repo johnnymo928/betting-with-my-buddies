@@ -33,6 +33,7 @@
         if (stack0) stack0.prepend(sw); else nav.after(sw);
     }
     window.addEventListener("storage", draw);          // fires when the data changes
+    window.addEventListener("bwmb:view", draw);        // Pool and Flags only show in the NFL view
     const bar = document.querySelector(".topbar");
     bar.insertBefore(nav, bar.querySelector(".topright") || document.getElementById("clock"));
 })();

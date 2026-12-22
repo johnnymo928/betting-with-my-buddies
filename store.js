@@ -103,7 +103,12 @@ const Store = (() => {
     };
     const viewKey = () => "bwmb.view." + gid;
     const viewSport = () => { let v = null; try { v = localStorage.getItem(viewKey()); } catch (e) {} return sports().includes(v) ? v : sports()[0]; };
-    const setView = v => { if (!sports().includes(v)) return; try { localStorage.setItem(viewKey(), v); } catch (e) {} location.reload(); };
+    // Pages that can redraw themselves set window.__viewInPlace and listen for "bwmb:view"; the rest simply reload.
+    const setView = v => {
+        if (!sports().includes(v)) return;
+        try { localStorage.setItem(viewKey(), v); } catch (e) {}
+        if (window.__viewInPlace) window.dispatchEvent(new Event("bwmb:view")); else location.reload();
+    };
     const allowsLeague = lg => SPORTS[viewSport()].leagues.includes(lg);
     // the sports a bet belongs to, from its legs. A bet with no league on any leg (typed by hand) shows in every view.
     const betSports = b => [...new Set((b.legs || []).map(l => LEAGUE_SPORT[l.pick?.league]).filter(Boolean))];

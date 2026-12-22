@@ -33,12 +33,18 @@ const FEEDS = {
 const state = {};   // per-league: { games, page, timer, error }
 
 /* ---------- The sport being viewed (set by the switcher in the nav) ---------- */
-const VIEW = Store.view();
+let VIEW = Store.view();
 const isActive = key => key === "more" ? !["nfl", "ncaaf"].includes(VIEW) : key === VIEW;     // NFL and NCAAF have their own panels
-if (isActive("more")) { FEEDS.more.leagues = Store.SPORTS[VIEW].leagues; FEEDS.more.label = Store.SPORTS[VIEW].short; }
 const $ = id => document.getElementById(id);
-// only one scores panel shows at a time now, so it takes the full width instead of leaving an empty column
-if (["nfl", "ncaaf"].includes(VIEW)) $(FEEDS[VIEW].container).closest("section").classList.add("panel-wide");
+// Point the panels at the sport being viewed. Called at load and again when the switcher changes (no page reload).
+function applyView() {
+    VIEW = Store.view();
+    if (isActive("more")) { FEEDS.more.leagues = Store.SPORTS[VIEW].leagues; FEEDS.more.label = Store.SPORTS[VIEW].short; }
+    // only one scores panel shows at a time, so it takes the full width instead of leaving an empty column
+    for (const k of ["nfl", "ncaaf"]) $(FEEDS[k].container).closest("section").classList.toggle("panel-wide", k === VIEW);
+    $("more-tag").textContent = Store.SPORTS[VIEW].short;
+}
+applyView();
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -421,7 +427,13 @@ for (const key of Object.keys(FEEDS)) {
 }
 startRotation();
 
-$("more-tag").textContent = Store.SPORTS[VIEW].short;
+// switching sports on this page: no reload, just re-point the panels and fetch that sport's games
+window.__viewInPlace = true;
+window.addEventListener("bwmb:view", () => {
+    applyView();
+    for (const key of Object.keys(FEEDS)) { state[key] = { ...state[key], games: [], page: 0, error: false, loaded: false }; renderLeague(key); loadLeague(key); }
+    renderBets(); updateTicker();
+});
 
 renderBets();
 liveTick();
