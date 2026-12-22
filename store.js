@@ -84,7 +84,16 @@ const Store = (() => {
     const me = () => { const m = build().members.find(x => x.id === uidNow); return { uid: uidNow, name: m?.name || userDoc?.displayName || "", role, shareDefault: !!userDoc?.shareDefault }; };
     const isAdmin = () => role === "owner" || role === "admin";
     const isOwner = () => role === "owner";
-    const group = () => ({ id: gid, name: gdoc?.name || "", allowGlobal: !!gdoc?.allowGlobal, inviteCode: gdoc?.inviteCode });
+    // A group is limited to one sport. Groups made before this existed (no sport saved) are football.
+    const SPORTS = {
+        football:   { label: "Football (NFL + college)",         leagues: ["nfl", "ncaaf"] },
+        basketball: { label: "Basketball (NBA + college)",       leagues: ["nba", "ncaam", "ncaaw"] },
+        hockey:     { label: "Hockey (NHL)",                     leagues: ["nhl"] },
+        baseball:   { label: "Baseball (MLB)",                   leagues: ["mlb"] }
+    };
+    const sport = () => SPORTS[gdoc?.sport] ? gdoc.sport : "football";
+    const allowsLeague = lg => SPORTS[sport()].leagues.includes(lg);
+    const group = () => ({ id: gid, name: gdoc?.name || "", allowGlobal: !!gdoc?.allowGlobal, inviteCode: gdoc?.inviteCode, sport: sport() });
     const canGrade = bet => !!bet && (isAdmin() || bet.authorUid === uidNow);
 
     /* ---------- low-level write helpers ---------- */
@@ -504,7 +513,7 @@ const Store = (() => {
 
     return {
         ready, sync: { enabled: true, status: () => syncStatus, pending: () => pendingN, onStatus: f => statusListeners.push(f), pull: async () => {} },
-        COLORS, esc, uid, me, group, isAdmin, isOwner, canGrade, signOut,
+        COLORS, esc, uid, me, group, SPORTS, sport, allowsLeague, isAdmin, isOwner, canGrade, signOut,
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,

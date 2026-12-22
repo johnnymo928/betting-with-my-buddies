@@ -167,7 +167,7 @@ $("create-form").addEventListener("submit", async ev => {
         const gref = doc(collection(db, "groups"));
         const code = newCode();
         const b = writeBatch(db);
-        b.set(gref, { name, ownerUid: user.uid, inviteCode: code, status: "active", allowGlobal: false,
+        b.set(gref, { name, ownerUid: user.uid, inviteCode: code, status: "active", allowGlobal: false, sport: $("group-sport").value,
             createdAt: serverTimestamp(), deletedAt: null, deletedBy: null });
         b.set(doc(db, "groups", gref.id, "members", user.uid), { role: "owner", profileName: userName, joinedAt: serverTimestamp() });
         b.set(doc(db, "inviteCodes", code), { gid: gref.id });

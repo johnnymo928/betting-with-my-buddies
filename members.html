@@ -49,6 +49,13 @@
             <label>Group name <input type="text" id="g-name" maxlength="60"></label>
             <button class="btn" type="submit">Rename</button>
         </form>
+        <label>Sport <select id="g-sport">
+            <option value="football">Football (NFL + college)</option>
+            <option value="basketball">Basketball (NBA + college)</option>
+            <option value="hockey">Hockey (NHL)</option>
+            <option value="baseball">Baseball (MLB)</option>
+        </select></label>
+        <p class="hint">The group only shows and takes bets for this sport. Old bets stay visible.</p>
         <label class="check"><input type="checkbox" id="g-global"> Let members share bets on the global leaderboard</label>
         <p class="hint">Bets stay private unless their owner also chooses to share them. Stakes are never shared.</p>
         <hr class="rule">

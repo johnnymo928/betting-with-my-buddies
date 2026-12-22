@@ -73,6 +73,15 @@
             <label>Group name
                 <input type="text" id="group-name" maxlength="60" placeholder="e.g. Sunday Degenerates">
             </label>
+            <label>Sport
+                <select id="group-sport">
+                    <option value="football">Football (NFL + college)</option>
+                    <option value="basketball">Basketball (NBA + college)</option>
+                    <option value="hockey">Hockey (NHL)</option>
+                    <option value="baseball">Baseball (MLB)</option>
+                </select>
+            </label>
+            <p class="hint">A group follows one sport. The owner can change it later.</p>
             <p class="form-error" id="create-error" role="alert"></p>
             <button class="btn primary" type="submit">Create group</button>
         </form>

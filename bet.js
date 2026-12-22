@@ -64,6 +64,7 @@ function legRow() {
         </div>
         <button type="button" class="btn icon rm" aria-label="Remove leg">&times;</button>`;
 
+    row.querySelectorAll(".f-league option").forEach(o => { if (!Store.allowsLeague(o.value)) o.remove(); });   // the group's one sport
     const q = s => row.querySelector(s);
     const st = { games: [], game: null, players: [], loadErr: false };
     row._price = null; row._book = null; row._oddsAt = null;   // set when a sportsbook line is chosen with "Use"

@@ -66,7 +66,7 @@ test("author, admins and superadmin can read a private stake", async () => {
 test("anyone signed in can create a group and become owner (batch)", async () => {
   const db = as("newbie");
   const b = writeBatch(db);
-  b.set(doc(db, "groups/g2"), { name: "Mine", ownerUid: "newbie", inviteCode: "ZZZ", status: "active",
+  b.set(doc(db, "groups/g2"), { name: "Mine", ownerUid: "newbie", inviteCode: "ZZZ", status: "active", sport: "football",
     allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null });
   b.set(doc(db, "groups/g2/members/newbie"), { role: "owner", profileName: "N", joinedAt: Timestamp.now() });
   b.set(doc(db, "inviteCodes/ZZZ"), { gid: "g2" });
@@ -252,4 +252,14 @@ test("superadmin can list all groups; a normal user cannot", async () => {
   const all = await assertSucceeds(getDocs(collection(as("root", { superadmin: true }), "groups")));
   if (all.size !== 2) throw new Error("expected 2 groups, got " + all.size);
   await assertFails(getDocs(collection(as("mem"), "groups")));
+});
+
+test("a group must be created with a valid sport; the owner can change it, members cannot", async () => {
+  const db = as("newbie2");
+  await assertFails(setDoc(doc(db, "groups/g3"), { name: "No sport", ownerUid: "newbie2", inviteCode: "A", status: "active", allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null }));
+  await assertFails(setDoc(doc(db, "groups/g3"), { name: "Bad", ownerUid: "newbie2", inviteCode: "A", status: "active", sport: "curling", allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null }));
+  await assertSucceeds(setDoc(doc(db, "groups/g3"), { name: "Hoops", ownerUid: "newbie2", inviteCode: "A", status: "active", sport: "basketball", allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null }));
+  await assertSucceeds(updateDoc(doc(db, "groups/g3"), { sport: "hockey" }));
+  await assertFails(updateDoc(doc(db, "groups/g3"), { sport: "curling" }));
+  await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { sport: "hockey" }));
 });

@@ -34,6 +34,7 @@ onAuthStateChanged(auth, async u => {
     $("owner-panel").hidden = myRole !== "owner";
     $("g-name").value = group.name;
     $("g-global").checked = !!group.allowGlobal;
+    $("g-sport").value = group.sport || "football";
     $("code").textContent = group.inviteCode;
     unsubs.push(onSnapshot(collection(db, "groups", gid, "members"), s => {
         members = s.docs.map(d => ({ uid: d.id, ...d.data() }));
@@ -136,6 +137,12 @@ $("name-form").onsubmit = async e => {
     const name = $("g-name").value.trim(); if (!name) return;
     try { await updateDoc(doc(db, "groups", gid), { name }); group.name = name; $("gname").textContent = name; }
     catch { fail("owner-error", "Couldn't rename the group."); }
+};
+$("g-sport").onchange = async e => {
+    fail("owner-error", "");
+    const prev = group.sport || "football";
+    try { await updateDoc(doc(db, "groups", gid), { sport: e.target.value }); group.sport = e.target.value; }
+    catch { e.target.value = prev; fail("owner-error", "Couldn't change the sport."); }
 };
 $("g-global").onchange = async e => {
     fail("owner-error", "");

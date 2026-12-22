@@ -140,6 +140,7 @@ async function loadSqGames() {
             : `<option value="">No upcoming games found</option>`;
     } catch { $("sqf-game").innerHTML = `<option value="">Couldn't load games</option>`; sqGames = []; }
 }
+[...$("sqf-league").options].forEach(o => { if (o.value !== "custom" && !Store.allowsLeague(o.value)) o.remove(); });
 $("sqf-league").onchange = loadSqGames;
 
 $("sq-form").onsubmit = e => {

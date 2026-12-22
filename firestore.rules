@@ -71,6 +71,7 @@ service cloud.firestore {
         && request.resource.data.ownerUid == uid()
         && request.resource.data.status == 'active'
         && request.resource.data.allowGlobal == false
+        && request.resource.data.sport in ['football', 'basketball', 'hockey', 'baseball']
         && request.resource.data.deletedAt == null
         && request.resource.data.deletedBy == null
         && request.resource.data.name is string
@@ -87,7 +88,8 @@ service cloud.firestore {
               // normal settings while active
               (resource.data.status == 'active'
                 && request.resource.data.status == 'active'
-                && only(['name', 'allowGlobal', 'inviteCode']))
+                && only(['name', 'allowGlobal', 'inviteCode', 'sport'])
+                && (!('sport' in request.resource.data) || request.resource.data.sport in ['football', 'basketball', 'hockey', 'baseball']))
               // soft delete
               || (resource.data.status == 'active'
                   && request.resource.data.status == 'deleted'

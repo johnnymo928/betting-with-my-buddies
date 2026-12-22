@@ -36,6 +36,8 @@ const state = {};   // per-league: { games, page, timer, error }
 let sport = "football";
 try { const v = localStorage.getItem("bwmb.sport"); if (["football", "nba", "ncaam", "ncaaw", "nhl", "mlb"].includes(v)) sport = v; } catch (e) {}
 const isActive = key => key === "more" ? sport !== "football" : sport === "football";
+const sportOk = v => v === "football" ? Store.sport() === "football" : Store.allowsLeague(v);
+if (!sportOk(sport)) sport = Store.sport() === "football" ? "football" : Store.SPORTS[Store.sport()].leagues[0];
 if (sport !== "football") { FEEDS.more.leagues = [sport]; FEEDS.more.label = sport.toUpperCase(); }
 const $ = id => document.getElementById(id);
 
@@ -420,6 +422,8 @@ for (const key of Object.keys(FEEDS)) {
 }
 startRotation();
 
+[...$("sport-pick").options].forEach(o => { if (!sportOk(o.value)) o.remove(); });
+if ($("sport-pick").options.length < 2) document.querySelector(".sport-bar").hidden = true;      // only one sport: nothing to pick
 $("sport-pick").value = sport;
 $("sport-pick").addEventListener("change", e => {
     sport = e.target.value;
