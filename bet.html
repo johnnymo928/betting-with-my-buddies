@@ -21,14 +21,8 @@
     <section class="panel">
         <div class="panel-head"><h2><span class="tag tag-gold">NEW</span> Add a Bet</h2></div>
 
-        <p class="empty" id="no-profiles" hidden>
-            No profiles yet. <a href="admin.html">Ask an admin to create one</a> first.
-        </p>
-
         <form id="bet-form" class="form" novalidate>
-            <label>Who's betting?
-                <select id="profile" required></select>
-            </label>
+            <input type="hidden" id="profile">
 
             <div class="import-box" id="import-box" hidden>
                 <div>
@@ -69,6 +63,11 @@
                 <span>Keep my stake private <small>(hides the amount, payout and profit from everyone)</small></span>
             </label>
 
+            <label class="check" id="share-row" hidden>
+                <input type="checkbox" id="share">
+                <span>Add this bet to the global leaderboard <small>(shares only your name, the odds and the result, never the stake or what the bet was)</small></span>
+            </label>
+
             <p class="hint" id="payout-preview"></p>
             <p class="form-error" id="form-error" role="alert"></p>
             <button class="btn primary" type="submit">Place Bet</button>
@@ -88,11 +87,8 @@
 </main>
 
 <script src="config.js"></script>
+<script src="firebase-config.js"></script>
 <script src="store.js"></script>
-<script src="live.js"></script>
-<script src="odds.js"></script>
-<script src="ui.js"></script>
-<script src="nav.js"></script>
-<script src="bet.js"></script>
+<script src="boot.js" data-scripts="live.js,odds.js,ui.js,nav.js,bet.js"></script>
 </body>
 </html>

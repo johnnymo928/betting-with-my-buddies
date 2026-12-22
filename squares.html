@@ -25,7 +25,7 @@
         </div>
         <div class="pool-controls">
             <label>Board <select id="sq-board"></select></label>
-            <label>Your profile <select id="sq-profile"></select></label>
+            
         </div>
         <p class="hint" id="sq-rules"></p>
         <div class="form-error" id="sq-error" role="alert"></div>
@@ -51,9 +51,8 @@
 </main>
 
 <script src="config.js"></script>
+<script src="firebase-config.js"></script>
 <script src="store.js"></script>
-<script src="live.js"></script>
-<script src="nav.js"></script>
-<script src="squares.js"></script>
+<script src="boot.js" data-scripts="live.js,nav.js,squares.js"></script>
 </body>
 </html>

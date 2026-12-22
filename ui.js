@@ -42,7 +42,7 @@ const UI = (() => {
             <li class="leg ${l.status}">
                 <span class="leg-icon">${ICON[l.status]}</span>
                 <span class="leg-text">${esc(l.text)}${oddsNote(l)}${progress(l)}</span>
-                ${editable ? `
+                ${editable && Store.canGrade(bet) ? `
                 <span class="leg-actions" role="group" aria-label="Mark result">
                     <button data-act="leg" data-bet="${bet.id}" data-leg="${l.id}" data-status="won" class="${l.status === "won" ? "on-won" : ""}" title="Hit">✓</button>
                     <button data-act="leg" data-bet="${bet.id}" data-leg="${l.id}" data-status="lost" class="${l.status === "lost" ? "on-lost" : ""}" title="Missed">✗</button>

@@ -1,83 +1,20 @@
 const $ = id => document.getElementById(id);
 const { esc } = Store;
 
-/* The admin page is locked until the PIN is entered. The PIN is checked by the
-   Apps Script (see sheet-setup/Code.gs) and kept in memory only, so reloading or
-   leaving the page locks it again. The data panels below are not drawn until the check passes. The Knowledge Base is the only part that is always visible. */
-function showGate(msg) {
+/* Only the group's owner and admins get here (the nav hides the link for everyone else). The data panels are not drawn for anyone else.
+   The Knowledge Base is the only part that is always visible. Members are managed on the Members page. */
+function showGate() {
     $("tools").hidden = true; $("gate").hidden = false;
-    $("gate-title").textContent = "Admin PIN";
-    $("gate-hint").textContent = "Enter the admin PIN to continue.";
-    $("pin").value = ""; $("gate-error").textContent = msg || "";
-    $("pin").focus();
+    $("gate-title").textContent = "Admins only";
+    $("gate-hint").innerHTML = 'This page is for the group owner and admins. <a href="dashboard.html?g=' + encodeURIComponent(Store.group().id) + '">Back to Scores</a>';
 }
 function showTools() {
     $("gate").hidden = true; $("tools").hidden = false;
-    renderProfiles(); renderBets(); renderComments(); renderPool(); renderSquares(); loadSqGames();
+    renderBets(); renderComments(); renderPool(); renderSquares(); loadSqGames();
+    $("members-link").href = "members.html?g=" + encodeURIComponent(Store.group().id);
     $("odds-panel").hidden = !Odds.enabled;                     // hidden while odds are off
     if (Odds.enabled) checkOdds();
 }
-
-const ERRORS = {
-    bad_pin: "Wrong PIN.",
-    locked: "Too many wrong tries. Locked for 5 minutes.",
-    network: "Couldn't reach the server. Check your connection and try again.",
-    unauthorized: "The site isn't set up correctly (bad sheet password)."
-};
-
-$("gate-form").onsubmit = async e => {
-    e.preventDefault();
-    const btn = $("gate-form").querySelector("button"), pin = $("pin").value;
-    if (!pin) return void ($("gate-error").textContent = "Enter the PIN.");
-    btn.disabled = true; $("gate-error").textContent = "Checking…";
-    const r = await Store.adminLogin(pin);
-    btn.disabled = false;
-    if (r.ok) showTools();
-    else { $("pin").value = ""; $("gate-error").textContent = ERRORS[r.error] || "Couldn't check the PIN."; }
-};
-$("lock").onclick = () => { Store.adminLogout(); showGate(); };
-
-/* ---------- Profiles ---------- */
-$("new-color").value = Store.COLORS[Store.profiles().length % Store.COLORS.length];
-
-$("profile-form").onsubmit = e => {
-    e.preventDefault();
-    $("profile-error").textContent = "";
-    try {
-        Store.addProfile($("new-name").value, $("new-color").value);
-        $("new-name").value = "";
-        $("new-color").value = Store.COLORS[Store.profiles().length % Store.COLORS.length];
-        renderProfiles();
-    } catch (err) { $("profile-error").textContent = err.message; }
-};
-
-function renderProfiles() {
-    const counts = {};
-    Store.bets().forEach(b => counts[b.profileId] = (counts[b.profileId] || 0) + 1);
-    const ps = Store.profiles();
-    $("profile-list").innerHTML = ps.length ? ps.map(p => `
-        <li class="profile-row" data-id="${p.id}">
-            <input type="color" value="${esc(p.color)}" data-field="color" aria-label="Color for ${esc(p.name)}">
-            <input type="text" value="${esc(p.name)}" maxlength="24" data-field="name" aria-label="Name">
-            <span class="muted">${counts[p.id] || 0} bets</span>
-            <button class="btn danger" data-act="delete">Delete</button>
-        </li>`).join("")
-        : `<li class="empty">No profiles yet. Add one above.</li>`;
-}
-$("profile-list").addEventListener("change", e => {
-    const row = e.target.closest(".profile-row"); if (!row) return;
-    $("profile-error").textContent = "";
-    try { Store.updateProfile(row.dataset.id, { [e.target.dataset.field]: e.target.value }); }
-    catch (err) { $("profile-error").textContent = err.message; }
-    renderProfiles(); renderBets();
-});
-$("profile-list").addEventListener("click", e => {
-    if (e.target.dataset.act !== "delete") return;
-    const id = e.target.closest(".profile-row").dataset.id;
-    const p = Store.profile(id), n = Store.bets().filter(b => b.profileId === id).length;
-    if (!confirm(`Delete "${p.name}"${n ? ` and their ${n} bet${n > 1 ? "s" : ""}` : ""}? This can't be undone.`)) return;
-    Store.deleteProfile(id); renderProfiles(); renderBets();
-});
 
 /* ---------- Bets ---------- */
 function renderBets() {
@@ -102,11 +39,11 @@ function renderBets() {
 $("admin-bets").onclick = e => {
     const id = e.target.dataset.remove; if (!id) return;
     // soft delete: hidden from every page and from the stats, but it can be restored below
-    Store.removeBet(id); renderBets(); renderProfiles();
+    Store.removeBet(id); renderBets();
 };
 $("removed-bets").onclick = e => {
     const { restore, purge } = e.target.dataset;
-    if (restore) { Store.restoreBet(restore); renderBets(); renderProfiles(); }
+    if (restore) { Store.restoreBet(restore); renderBets(); }
     else if (purge && confirm("Delete this bet forever? This can't be undone.")) { Store.deleteBet(purge); renderBets(); }
 };
 
@@ -172,16 +109,6 @@ $("export").onclick = () => {
     a.download = `buddies-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click(); URL.revokeObjectURL(a.href);
     $("data-msg").textContent = "Backup downloaded.";
-};
-$("import").onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try {
-        if (!confirm("Importing replaces all current profiles and bets. Continue?")) return;
-        Store.importData(await f.text());
-        $("data-msg").textContent = "Backup imported.";
-        renderProfiles(); renderBets();
-    } catch (err) { $("data-msg").textContent = err.message; }
-    e.target.value = "";
 };
 
 /* ---------- Squares boards ---------- */
@@ -284,4 +211,9 @@ $("sq-list").onchange = e => {
 };
 window.addEventListener("storage", () => { if (!$("tools").hidden && !$("sq-list").contains(document.activeElement)) renderSquares(); });
 
-showGate();
+if (Store.isAdmin()) showTools(); else showGate();
+window.addEventListener("storage", () => {
+    if (Store.isAdmin() && $("tools").hidden) showTools();
+    else if (!Store.isAdmin() && !$("tools").hidden) showGate();
+});
+

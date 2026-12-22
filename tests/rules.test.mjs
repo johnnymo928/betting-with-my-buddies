@@ -232,3 +232,17 @@ test("users can only touch their own profile; cannot set superadmin", async () =
   await assertFails(setDoc(doc(as("u1"), "users/u2"), { displayName: "U", email: "u1@x.com", createdAt: Timestamp.now(), shareDefault: false }));
   await assertFails(setDoc(doc(as("u3"), "users/u3"), { displayName: "U", email: "u3@x.com", createdAt: Timestamp.now(), shareDefault: false, superadmin: true }));
 });
+
+test("admins can soft-delete and restore a bet; members cannot", async () => {
+  await assertSucceeds(updateDoc(doc(as("adm"), "groups/g1/bets/b2"), { deleted: true, deletedAt: Date.now() }));
+  await assertFails(updateDoc(doc(as("mem2"), "groups/g1/bets/b2"), { deleted: true, deletedAt: Date.now() }));
+  await assertSucceeds(updateDoc(doc(as("own"), "groups/g1/bets/b2"), { deleted: false, deletedAt: Date.now() }));
+});
+test("feedback: members post and read, only admins set the status", async () => {
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/feedback/f1"), { authorUid: "mem", text: "idea", category: "Idea", status: "New", createdAt: Date.now() }));
+  await assertSucceeds(getDoc(doc(as("mem2"), "groups/g1/feedback/f1")));
+  await assertFails(getDoc(doc(as("out"), "groups/g1/feedback/f1")));
+  await assertFails(updateDoc(doc(as("mem"), "groups/g1/feedback/f1"), { status: "Done" }));
+  await assertSucceeds(updateDoc(doc(as("adm"), "groups/g1/feedback/f1"), { status: "Done" }));
+  await assertFails(updateDoc(doc(as("adm"), "groups/g1/feedback/f1"), { text: "edited" }));
+});

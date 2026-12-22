@@ -1,4 +1,4 @@
-/* Feedback page: ideas are saved to the "Feedback" tab of the Google Sheet (through the Apps Script). */
+/* Feedback page: ideas are saved with the group (Firestore). Everyone in the group can read them; admins set the status. */
 const $ = id => document.getElementById(id);
 const { esc } = Store;
 
@@ -8,20 +8,11 @@ const ERRORS = {
     rate_limited: "Lots of ideas came in just now. Please try again in a few minutes.",
     unauthorized: "The site isn't set up correctly (bad sheet password)."
 };
-const enabled = typeof SHEET_URL !== "undefined" && !!SHEET_URL;
-
-const call = async (body, query) => {
-    const res = enabled && body
-        ? await fetch(SHEET_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ secret: SHEET_SECRET, ...body }) })
-        : await fetch(`${SHEET_URL}?secret=${encodeURIComponent(SHEET_SECRET)}&${query}`);
-    const j = await res.json();
-    if (j.error) throw new Error(j.error);
-    return j;
-};
+const enabled = true;
 
 /* ---------- Form ---------- */
 function fillNames() {
-    const names = Store.profiles().map(p => p.name);
+    const names = [Store.me().name];                  // you can post as yourself or anonymously
     const last = (() => { try { return localStorage.getItem("bwmb.feedbackName"); } catch { return null; } })();
     $("fb-name").innerHTML = `<option value="">Anonymous</option>` + names.map(n => `<option>${esc(n)}</option>`).join("");
     if (last && names.includes(last)) $("fb-name").value = last;
@@ -39,7 +30,7 @@ $("fb-form").onsubmit = async e => {
     if (text.length < 3) return void (msg.textContent = ERRORS.too_short);
     btn.disabled = true; btn.textContent = "Sending…";
     try {
-        await call({ action: "feedback", name: $("fb-name").value, category: $("fb-cat").value, text, page: "feedback" });
+        await Store.sendFeedback({ name: $("fb-name").value, category: $("fb-cat").value, text });
         try { localStorage.setItem("bwmb.feedbackName", $("fb-name").value); localStorage.removeItem(DRAFT_KEY); } catch {}
         $("fb-text").value = ""; count();
         msg.classList.remove("form-error"); msg.classList.add("ok");
@@ -58,13 +49,13 @@ const STATUS_CLASS = { new: "new", planned: "planned", "in progress": "doing", d
 async function load() {
     if (!enabled) { $("fb-list").innerHTML = `<div class="empty">Feedback isn't connected.</div>`; return; }
     try {
-        const { items } = await call(null, "action=feedback");
+        const items = (await Store.feedbackList()).map(i => ({ ...i, at: i.createdAt?.toMillis ? i.createdAt.toMillis() : i.createdAt }));
         $("fb-total").textContent = items.length ? `${items.length} idea${items.length > 1 ? "s" : ""}` : "";
         $("fb-list").innerHTML = items.length ? items.map(i => `
             <article class="fb-item">
                 <header>
                     <span class="badge pre">${esc(i.category)}</span>
-                    <span class="fb-status ${STATUS_CLASS[String(i.status).toLowerCase()] || "new"}">${esc(i.status || "New")}</span>
+                    ${Store.isAdmin() ? `<select class="fb-set" data-id="${esc(i.id)}" aria-label="Status">${["New", "Planned", "In progress", "Done", "Won't do"].map(o => `<option ${o.toLowerCase() === String(i.status || "new").toLowerCase() ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : `<span class="fb-status ${STATUS_CLASS[String(i.status).toLowerCase()] || "new"}">${esc(i.status || "New")}</span>`}
                 </header>
                 <p>${esc(i.text)}</p>
                 <footer class="muted">${esc(i.name)} · ${new Date(i.at).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</footer>
@@ -76,5 +67,7 @@ async function load() {
     }
 }
 
-window.addEventListener("storage", () => { Store.reload(); fillNames(); });
+window.addEventListener("storage", fillNames);
 fillNames(); count(); load();
+
+$("fb-list").onchange = async e => { const id = e.target.dataset.id; if (!id) return; try { await Store.setFeedbackStatus(id, e.target.value); } catch { load(); } };

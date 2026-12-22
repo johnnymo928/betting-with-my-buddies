@@ -19,39 +19,25 @@
 
 <main class="dashboard page-narrow">
 
-    <!-- PIN gate -->
+    <!-- Not an admin -->
     <section class="panel" id="gate" hidden>
-        <div class="panel-head"><h2><span class="tag tag-gold">LOCKED</span> <span id="gate-title">Admin PIN</span></h2></div>
-        <form id="gate-form" class="form" novalidate>
-            <p class="hint" id="gate-hint"></p>
-            <label>PIN
-                <input id="pin" type="password" inputmode="numeric" autocomplete="off" required>
-            </label>
-            <p class="form-error" id="gate-error" role="alert"></p>
-            <button class="btn primary" type="submit">Continue</button>
-        </form>
+        <div class="panel-head"><h2><span class="tag tag-gold">LOCKED</span> <span id="gate-title">Admins only</span></h2></div>
+        <p class="hint" id="gate-hint"></p>
     </section>
 
     <!-- Admin tools -->
     <div id="tools" hidden>
         <section class="panel">
-            <div class="panel-head"><h2><span class="tag">PROFILES</span> Manage Profiles</h2></div>
-            <form id="profile-form" class="form inline" novalidate>
-                <input id="new-name" type="text" maxlength="24" placeholder="New profile name" aria-label="New profile name">
-                <input id="new-color" type="color" aria-label="Profile color">
-                <button class="btn primary" type="submit">Add</button>
-            </form>
-            <p class="form-error" id="profile-error" role="alert"></p>
-            <ul class="profile-list" id="profile-list"></ul>
+            <div class="panel-head"><h2><span class="tag">MEMBERS</span> People &amp; Roles</h2></div>
+            <p class="hint">Approve join requests, make admins, remove people, and manage the invite code on the Members page.</p>
+            <div class="row-btns"><a class="btn primary" id="members-link" href="members.html">Open Members</a></div>
         </section>
 
         <section class="panel">
-            <div class="panel-head"><h2><span class="tag tag-alt">DATA</span> Backup &amp; Security</h2></div>
-            <p class="hint">Profiles and bets are kept in the shared Google Sheet. Export a backup now and then. Import replaces everything in the sheet with the backup, so use it with care.</p>
+            <div class="panel-head"><h2><span class="tag tag-alt">DATA</span> Backup</h2></div>
+            <p class="hint">Download a copy of the group data (people, bets, comments, picks, squares) as a file you can keep.</p>
             <div class="row-btns">
                 <button class="btn ghost" id="export">Export backup</button>
-                <label class="btn ghost file">Import backup<input id="import" type="file" accept="application/json" hidden></label>
-                <button class="btn ghost" id="lock">Lock</button>
             </div>
             <p class="form-error" id="data-msg" role="status"></p>
         </section>
@@ -122,7 +108,7 @@
 
         <section class="panel">
             <div class="panel-head"><h2><span class="tag tag-gold">BETS</span> Remove Bets</h2></div>
-            <p class="hint">Removing a bet hides it from every page and from the stats. It stays in the sheet and can be restored.</p>
+            <p class="hint">Removing a bet hides it from every page and from the stats. It is kept and can be restored.</p>
             <div id="admin-bets" class="bet-list"></div>
 
             <div id="removed-wrap" hidden>
@@ -145,19 +131,15 @@
             <h2><span class="tag tag-alt">KB</span> Knowledge Base: How Data Is Pulled In</h2>
             <button class="btn ghost" id="kb-test" type="button">Test ESPN connection</button>
         </div>
-        <p class="hint">Everything the site shows comes from four places: ESPN's public feeds, the sportsbook odds service, what people enter, and the shared Google Sheet. Anyone can read this section. Everything else on this page needs the PIN.</p>
+        <p class="hint">Everything the site shows comes from four places: ESPN's public feeds, the sportsbook odds service, what people enter, and the shared Google Sheet. Anyone can read this section. The rest of this page is for admins.</p>
         <p class="hint" id="kb-test-result" role="status"></p>
         <div id="kb"></div>
     </section>
 </main>
 
 <script src="config.js"></script>
+<script src="firebase-config.js"></script>
 <script src="store.js"></script>
-<script src="live.js"></script>
-<script src="odds.js"></script>
-<script src="ui.js"></script>
-<script src="nav.js"></script>
-<script src="admin.js"></script>
-<script src="kb.js"></script>
+<script src="boot.js" data-scripts="live.js,odds.js,ui.js,nav.js,admin.js,kb.js"></script>
 </body>
 </html>

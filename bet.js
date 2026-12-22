@@ -27,15 +27,12 @@ const THRESHOLDS = {
 /* ---------- Profiles ---------- */
 function renderProfiles() {
     const ps = Store.profiles();
-    const prev = $("profile").value, prevFilter = $("filter").value;
-    $("no-profiles").hidden = ps.length > 0;
-    form.hidden = ps.length === 0;
-    $("profile").innerHTML = `<option value="">Select your profile&hellip;</option>` +
-        ps.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+    const prevFilter = $("filter").value;
+    $("profile").value = Store.me().uid;                         // you are whoever is signed in
+    $("share-row").hidden = !Store.group().allowGlobal;
+    if (!$("share").dataset.set) { $("share").checked = Store.me().shareDefault; $("share").dataset.set = "1"; }
     $("filter").innerHTML = `<option value="">Everyone</option>` +
         ps.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
-    $("profile").value = prev || localStorage.getItem("bwmb.lastProfile") || "";
-    if (!ps.some(p => p.id === $("profile").value)) $("profile").value = "";
     $("filter").value = prevFilter;
 }
 
@@ -625,13 +622,13 @@ form.onsubmit = e => {
             stake: parseFloat($("stake").value),
             odds: parseInt($("odds").value, 10),
             privateAmount: $("private").checked,
+            shareGlobal: $("share").checked,
             book: $("book").value,
             legs: [...$("legs").children].map(r => {
                 const l = r.getLeg();
                 return l.pick?.live ?{ ...l, text: `${l.text} [LIVE at ${l.pick.scoreAtBet}, ${l.pick.clockAtBet}]` } : l;
             })
         });
-        localStorage.setItem("bwmb.lastProfile", $("profile").value);
         say("");
         $("legs").innerHTML = ""; $("stake").value = ""; $("private").checked = false;
         syncLegs(); preview(); renderBets(); liveTick();
@@ -671,8 +668,7 @@ function postComment(btn) {
     const input = card.querySelector(".cmt-in"), err = card.querySelector(".cmt-err");
     const text = btn.dataset.act === "react" ? btn.dataset.emoji : input.value;
     try {
-        if (!$("profile").value) throw new Error("Pick your profile at the top of the page first.");
-        Store.addComment({ betId: id, profileId: $("profile").value, text });
+        Store.addComment({ betId: id, text });
         input.value = "";
         renderBets();
     } catch (e) { err.textContent = e.message; }
@@ -691,7 +687,7 @@ $("bet-list").onclick = e => {
     renderBets();
     if (b.dataset.status === "pending") liveTick();   // handed back to auto-grading
 };
-window.addEventListener("storage", () => { Store.reload(); renderProfiles(); renderBets(); });
+window.addEventListener("storage", () => { renderProfiles(); renderBets(); });
 
 /* ---------- Live grading ---------- */
 async function liveTick() {

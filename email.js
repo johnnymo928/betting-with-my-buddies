@@ -1,6 +1,7 @@
 /* Add-your-email page: saves to a private "Emails" tab of the Google Sheet (through the Apps Script). Emails are never sent back to the site. */
 const $ = id => document.getElementById(id);
-const { esc } = Store;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let profiles = [];                       // names come from the old sheet (read-only), since this page needs no login
 const enabled = typeof SHEET_URL !== "undefined" && !!SHEET_URL;
 const ERRORS = {
     bad_email: "That doesn't look like a valid email address.",
@@ -9,16 +10,16 @@ const ERRORS = {
     unauthorized: "The site isn't set up correctly (bad sheet password)."
 };
 
-function fillNames() {
-    const sel = $("em-name"), keep = sel.value;
-    const last = (() => { try { return localStorage.getItem("bwmb.emailName"); } catch { return null; } })();
-    sel.innerHTML = `<option value="">Choose your name</option>` +
-        Store.profiles().slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
-    const want = keep || last;
-    if (want && Store.profile(want)) sel.value = want;
+async function loadNames() {
+    const sel = $("em-name"), last = (() => { try { return localStorage.getItem("bwmb.emailName"); } catch { return null; } })();
+    try {
+        const r = await (await fetch(`${SHEET_URL}?secret=${encodeURIComponent(SHEET_SECRET)}`)).json();
+        profiles = (r.profiles || []).slice().sort((x, y) => x.name.localeCompare(y.name));
+    } catch (e) { console.error(e); }
+    sel.innerHTML = `<option value="">Choose your name</option>` + profiles.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    if (last && profiles.some(p => p.id === last)) sel.value = last;
 }
-fillNames();
-window.addEventListener("storage", fillNames);          // profiles arrive after the first sync
+if (enabled) loadNames();
 
 $("em-form").onsubmit = async e => {
     e.preventDefault();

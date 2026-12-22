@@ -96,10 +96,7 @@ function survivorState(pid) {
 
 /* ---------- drawing ---------- */
 function drawProfiles() {
-    const ps = Store.profiles(), prev = $("pool-profile").value || localStorage.getItem("bwmb.lastProfile") || "";
-    $("pool-profile").innerHTML = `<option value="">Select your profile&hellip;</option>` +
-        ps.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
-    $("pool-profile").value = ps.some(p => p.id === prev) ? prev : "";
+    $("pool-profile").value = Store.me().uid;                   // you are whoever is signed in
 }
 
 function drawGames() {
@@ -201,7 +198,7 @@ $("games").onclick = e => {
         render();
     } catch (err) { $("pool-error").textContent = err.message; }
 };
-window.addEventListener("storage", () => { Store.reload(); drawProfiles(); render(); });
+window.addEventListener("storage", () => { drawProfiles(); render(); });
 
 drawProfiles();
 render();

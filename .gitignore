@@ -2,3 +2,9 @@ node_modules/
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# migration inputs/outputs contain real names and emails: never commit
+migrate/out/
+migrate/live.json
+migrate/emails.json
+migrate/stakes.json

@@ -24,7 +24,7 @@
             <span class="page-info" id="pool-clock"></span>
         </div>
         <div class="pool-controls">
-            <label>Your profile <select id="pool-profile"></select></label>
+            <input type="hidden" id="pool-profile">
             <div class="seg" id="pool-mode" role="radiogroup" aria-label="Pool type">
                 <button type="button" data-mode="survivor" class="on" role="radio" aria-checked="true">Survivor</button>
                 <button type="button" data-mode="pickem" role="radio" aria-checked="false">Pick'em</button>
@@ -43,9 +43,8 @@
 </main>
 
 <script src="config.js"></script>
+<script src="firebase-config.js"></script>
 <script src="store.js"></script>
-<script src="live.js"></script>
-<script src="nav.js"></script>
-<script src="pool.js"></script>
+<script src="boot.js" data-scripts="live.js,nav.js,pool.js"></script>
 </body>
 </html>

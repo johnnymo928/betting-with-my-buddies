@@ -10,7 +10,7 @@ const PERIOD = { q1: 1, q2: 2, q3: 3, final: 4 };
 const readLS = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const writeLS = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
-let boardId = readLS("bwmb.sqBoard", ""), me = readLS("bwmb.sqProfile", "");
+let boardId = readLS("bwmb.sqBoard", ""), me = Store.me().uid;                // you are whoever is signed in
 const scores = {};                       // boardId -> { state, period, away: [per-period], home: [...], awayTotal, homeTotal }
 
 /* ---------- ESPN score for a linked game ---------- */
@@ -89,9 +89,6 @@ function render() {
     if (!boards.some(b => b.id === boardId)) boardId = boards[0]?.id || "";
     $("sq-board").innerHTML = boards.length ? boards.map(b => `<option value="${esc(b.id)}" ${b.id === boardId ? "selected" : ""}>${esc(b.name + when(b))}</option>`).join("")
         : `<option value="">No boards yet</option>`;
-    const ps = Store.profiles();
-    if (!ps.some(p => p.id === me)) me = "";
-    $("sq-profile").innerHTML = `<option value="">Choose&hellip;</option>` + ps.map(p => `<option value="${p.id}" ${p.id === me ? "selected" : ""}>${esc(p.name)}</option>`).join("");
 
     const b = Store.squareBoard(boardId);
     $("sq-win-panel").hidden = $("sq-owe-panel").hidden = !b;
@@ -145,16 +142,14 @@ function render() {
 }
 
 $("sq-board").onchange = e => { boardId = e.target.value; writeLS("bwmb.sqBoard", boardId); $("sq-error").textContent = ""; refresh(); };
-$("sq-profile").onchange = e => { me = e.target.value; writeLS("bwmb.sqProfile", me); render(); };
 $("sq-grid-wrap").onclick = e => {
     const btn = e.target.closest(".sq-cell"); if (!btn) return;
     $("sq-error").textContent = "";
     const n = Number(btn.dataset.n), claims = Store.squareClaims(boardId);
     try {
-        if (!me) throw new Error("Pick your profile first.");
-        if (claims[n] === me) Store.releaseSquare(boardId, n, me);
+        if (claims[n] === me) Store.releaseSquare(boardId, n);
         else if (claims[n]) throw new Error("That square belongs to " + (Store.profile(claims[n])?.name || "someone else") + ".");
-        else Store.claimSquare(boardId, n, me);
+        else Store.claimSquare(boardId, n);
     } catch (err) { $("sq-error").textContent = err.message; }
     render();
 };

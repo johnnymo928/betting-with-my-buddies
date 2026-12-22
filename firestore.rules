@@ -186,6 +186,8 @@ service cloud.firestore {
           // Admins can correct a visible stake.
           || (isAdmin(gid) && only(['stake']) && resource.data.private == false
               && request.resource.data.stake is number && request.resource.data.stake >= 0)
+          // Admins can hide a bet (soft delete) and bring it back.
+          || (isAdmin(gid) && only(['deleted', 'deletedAt']))
         );
 
         allow delete: if isSuper() || (inGroup(gid) && (
@@ -265,8 +267,10 @@ service cloud.firestore {
         allow write: if adminOfActive(gid);
       }
       match /feedback/{id} {
-        allow read: if isSuper() || (inGroup(gid) && (isAdmin(gid) || resource.data.authorUid == uid()));
+        // The whole group can read the ideas; admins set the status.
+        allow read: if isSuper() || inGroup(gid);
         allow create: if inGroup(gid) && request.resource.data.authorUid == uid();
+        allow update: if adminOfActive(gid) && only(['status']);
         allow delete: if isSuper() || adminOfActive(gid);
       }
     }
