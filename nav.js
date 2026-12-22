@@ -15,15 +15,28 @@
     const cur = location.pathname.split("/").pop() || "index.html";
     // Pool and Flags are NFL games: leaving the NFL view on one of those pages goes back to Scores
     if (["pool.html", "flags.html"].includes(cur) && Store.view() !== "nfl") { location.replace("dashboard.html" + q); return; }
+    // Three groups: the site, the mini games, and the group's own tools. Shown as a left sidebar on wide screens and as two compact rows on narrow ones.
+    const GAMES = ["pool.html", "squares.html", "flags.html"], TOOLS = ["feedback.html", "admin.html"];
     const nav = document.createElement("nav");
     nav.className = "nav";
+    const gnav = document.createElement("nav");
+    gnav.className = "nav nav-games";
+    gnav.setAttribute("aria-label", "Mini games");
+    const side = document.createElement("aside");
+    side.className = "sidenav";
+    side.setAttribute("aria-label", "Main menu");
     const draw = () => {
-        nav.innerHTML = links
+        const shown = links
             .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.view() === "nfl"))
             .filter(([href]) => href !== "flags.html" || Store.view() === "nfl")
-            .filter(([href]) => href !== "admin.html" || Store.isAdmin())          // admins and the owner only
-            .map(([href, label, inGroup]) =>
-                `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`).join("");
+            .filter(([href]) => href !== "admin.html" || Store.isAdmin());         // admins and the owner only
+        const a = ([href, label, inGroup]) =>
+            `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`;
+        const site = shown.filter(l => !GAMES.includes(l[0])), games = shown.filter(l => GAMES.includes(l[0]));
+        nav.innerHTML = site.map(a).join("");
+        gnav.innerHTML = `<span class="nav-label">Mini games</span>` + games.map(a).join("");
+        const sec = (title, cls, items) => items.length ? `<div class="side-sec ${cls}"><div class="side-h">${title}</div>${items.map(a).join("")}</div>` : "";
+        side.innerHTML = sec("Betting", "", site.filter(l => !TOOLS.includes(l[0]))) + sec("Mini games", "games", games) + sec("Group", "", site.filter(l => TOOLS.includes(l[0])));
     };
     draw();
     let switcher = null;
@@ -42,7 +55,14 @@
     let right = bar.querySelector(".topright");
     if (!right) { right = document.createElement("div"); right.className = "topright"; bar.appendChild(right); }
     bar.classList.add("has-nav");
-    bar.insertBefore(nav, right);
+    const wrap = document.createElement("div");
+    wrap.className = "navwrap";
+    wrap.append(nav, gnav);
+    bar.insertBefore(wrap, right);
+    const brand = bar.querySelector(".brand");
+    if (brand) { const b = brand.cloneNode(true); b.removeAttribute("id"); side.prepend(b); }
+    document.body.appendChild(side);
+    document.body.classList.add("has-side");
     if (switcher) right.prepend(switcher);
 })();
 

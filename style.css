@@ -799,3 +799,37 @@ input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--te
     .nav::-webkit-scrollbar{display:none}
     .nav a{white-space:nowrap;padding:6px 11px;font-size:12.5px;flex:none}
 }
+
+/* ---------- Menu groups: a left sidebar on wide screens, two compact rows on narrow ones ---------- */
+.sidenav{display:none}
+.navwrap{display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:0;max-width:100%}
+.nav-games{border-color:rgba(245,185,66,.35);align-items:center}
+.nav-label{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);padding:0 8px 0 12px;white-space:nowrap}
+@media (min-width:861px){ .topbar.has-nav .navwrap{grid-area:nav;justify-self:start} .topbar.has-nav .nav{grid-area:auto} }
+@media (max-width:860px){ .navwrap{width:100%} .navwrap .nav{width:100%} }
+@media (min-width:1001px){
+    body.has-side{padding-left:228px}
+    .sidenav{display:block;position:fixed;left:0;top:0;bottom:0;width:228px;box-sizing:border-box;padding:18px 12px;background:#0e1527;border-right:1px solid var(--line);overflow-y:auto;z-index:50}
+    .sidenav .brand{margin:0 0 6px;justify-content:flex-start}
+    .sidenav .brand .logo-mark{height:60px}
+    .sidenav .brand > div{margin-left:-30px}
+    .sidenav .brand h1{font-size:20px}
+    .sidenav .brand .tagline{font-size:9px;letter-spacing:.12em}
+    .side-sec{margin-top:18px}
+    .side-h{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:0 14px 6px}
+    .side-sec.games .side-h{color:var(--gold)}
+    .sidenav a{display:block;padding:9px 14px;border-radius:10px;font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;transition:.15s}
+    .sidenav a:hover{color:var(--text);background:rgba(255,255,255,.04)}
+    .sidenav a.active{background:var(--accent);color:#04121f}
+    .topbar.has-nav .navwrap, .topbar.has-nav .brand{display:none}
+    .topbar.has-nav{grid-template-columns:minmax(0,1fr);grid-template-areas:"right";min-height:110px}
+    .topbar.has-nav .topright{justify-self:end}
+    .sticky-bottom, .ticker{left:228px}
+}
+
+/* ---------- New logo (one image: BWB mark, name and tagline) ---------- */
+.brand{display:block;text-decoration:none;transform:none}
+.brand .logo-full{display:block;height:130px;width:auto;margin:0 auto}
+.group-title{margin:0;color:var(--muted);font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:12px}
+@media (max-width:860px){ .brand .logo-full{height:84px} }
+@media (min-width:1001px){ .sidenav .brand .logo-full{height:auto;width:100%;max-width:150px;margin:0 auto} .sidenav .brand{margin-bottom:0} }
