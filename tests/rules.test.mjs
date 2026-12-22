@@ -282,3 +282,31 @@ test("an admin can change the group's sports but nothing else; a member cannot",
   await assertFails(updateDoc(doc(as("adm"), "groups/g1"), { allowGlobal: false }));
   await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { sports: ["nfl"] }));
 });
+
+test("bracket: members save their own entry until the lock; others' entries hide until then", async () => {
+  const setup = (lock) => env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "groups/g1/settings/bracket"), { year: 2027, regions: [], lock, results: {} }));
+  const entry = (u, o = {}) => ({ authorUid: u, picks: { "1-0": "0-1" }, tiebreak: 140, updatedAt: Date.now(), ...o });
+  // no setup yet: nobody can enter
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem")));
+  await setup(future());
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem")));
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem", { tiebreak: 150 })));
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/brackets/mem2"), entry("mem2")));              // not for someone else
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem", { extra: 1 })));
+  await assertFails(setDoc(doc(as("out"), "groups/g1/brackets/out"), entry("out")));                // outsider
+  await assertSucceeds(setDoc(doc(as("mem2"), "groups/g1/brackets/mem2"), entry("mem2")));
+  // before the lock: own entry yes, other members' no, admins yes
+  await assertSucceeds(getDoc(doc(as("mem"), "groups/g1/brackets/mem")));
+  await assertFails(getDoc(doc(as("mem"), "groups/g1/brackets/mem2")));
+  await assertSucceeds(getDocs(query(collection(as("mem"), "groups/g1/brackets"), where("authorUid", "==", "mem"))));
+  await assertFails(getDocs(collection(as("mem"), "groups/g1/brackets")));
+  await assertSucceeds(getDocs(collection(as("adm"), "groups/g1/brackets")));
+  // after the lock: no more edits, everyone can read
+  await setup(past());
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem", { tiebreak: 99 })));
+  await assertFails(deleteDoc(doc(as("mem"), "groups/g1/brackets/mem")));
+  await assertSucceeds(getDocs(collection(as("mem"), "groups/g1/brackets")));
+  await assertSucceeds(deleteDoc(doc(as("adm"), "groups/g1/brackets/mem2")));                       // admins can still remove an entry
+  // only admins write the setup
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/settings/bracket"), { lock: past() }));
+});

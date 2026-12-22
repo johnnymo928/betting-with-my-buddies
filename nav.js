@@ -9,6 +9,7 @@
         ["pool.html", "Pool", true],
         ["squares.html", "Squares", true],
         ["flags.html", "Flags", true],
+        ["bracket.html", "Bracket", true],
         ["feedback.html", "Feedback", true],
         ["admin.html", "Admin", true]
     ];
@@ -16,7 +17,7 @@
     // Pool and Flags are NFL games: leaving the NFL view on one of those pages goes back to Scores
     if (["pool.html", "flags.html"].includes(cur) && Store.view() !== "nfl") { location.replace("dashboard.html" + q); return; }
     // Three groups: the site, the mini games, and the group's own tools. Shown as a left sidebar on wide screens and as two compact rows on narrow ones.
-    const GAMES = ["pool.html", "squares.html", "flags.html"], TOOLS = ["feedback.html", "admin.html"];
+    const GAMES = ["pool.html", "squares.html", "flags.html", "bracket.html"], TOOLS = ["feedback.html", "admin.html"];
     const nav = document.createElement("nav");
     nav.className = "nav";
     const gnav = document.createElement("nav");
@@ -29,6 +30,7 @@
         const shown = links
             .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.view() === "nfl"))
             .filter(([href]) => href !== "flags.html" || Store.view() === "nfl")
+            .filter(([href]) => href !== "bracket.html" || Store.bracketEnabled())      // groups that play college basketball (or an admin set it up)
             .filter(([href]) => href !== "admin.html" || Store.isAdmin());         // admins and the owner only
         const a = ([href, label, inGroup]) =>
             `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`;

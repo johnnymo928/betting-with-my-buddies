@@ -30,6 +30,12 @@ service cloud.firestore {
         (d.private == false && d.stake is number && d.stake >= 0));
     }
 
+    // March Madness bracket: the admins' setup (settings/bracket) holds the lock time. Entries can be written until then
+    // and other people's entries stay hidden until then.
+    function bracketSetup(gid) { return /databases/$(database)/documents/groups/$(gid)/settings/bracket; }
+    function bracketOpen(gid) { return exists(bracketSetup(gid)) && request.time < get(bracketSetup(gid)).data.lock; }
+    function bracketLocked(gid) { return exists(bracketSetup(gid)) && request.time >= get(bracketSetup(gid)).data.lock; }
+
     function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
     // ---------- users ----------
@@ -270,6 +276,18 @@ service cloud.firestore {
         allow delete: if isSuper() || adminOfActive(gid)
           || (inGroup(gid) && resource.data.authorUid == uid()
               && get(/databases/$(database)/documents/groups/$(gid)/squares/$(resource.data.boardId)).data.get('numbers', null) == null);
+      }
+
+      // ----- bracket entries: one per member (id = their uid), editable until the bracket locks -----
+      match /brackets/{u} {
+        allow read: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid) || bracketLocked(gid)));
+        allow create, update: if inGroup(gid) && u == uid()
+          && request.resource.data.authorUid == uid()
+          && request.resource.data.keys().hasOnly(['authorUid', 'picks', 'tiebreak', 'updatedAt'])
+          && request.resource.data.picks is map
+          && request.resource.data.picks.size() <= 63
+          && bracketOpen(gid);
+        allow delete: if isSuper() || adminOfActive(gid) || (inGroup(gid) && u == uid() && bracketOpen(gid));
       }
 
       // ----- settings (admins) and feedback -----

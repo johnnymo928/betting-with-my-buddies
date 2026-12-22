@@ -339,6 +339,40 @@ const Store = (() => {
         return deleteMany("poolPicks", ids).then(() => ids.length);
     }
 
+    /* ---------- March Madness bracket ----------
+       Setup (admins) lives in settings/bracket: { year, regions: [{ name, teams: [16 names, seed 1..16] } x4], lock, results: { gameId: teamKey }, finalScore }.
+       Entries are brackets/{uid}: { authorUid, picks: { gameId: teamKey }, tiebreak, updatedAt }. Members see only their own entry until the lock. */
+    let bracketMap = new Map(), bracketUnsub = null, bracketMode = null, bracketTimer = 0;
+    const tournament = () => { const t = build().settings.bracket; return t ? { ...t, lock: ms(t.lock), results: t.results || {} } : null; };
+    const bracketLocked = () => { const t = tournament(); return !!t && Date.now() >= t.lock; };
+    const bracketEnabled = () => sports().includes("ncaab") || !!build().settings.bracket;
+    function watchBrackets() {
+        if (!ready.done || !F) return;
+        const t = tournament(), mode = !t ? "" : (isAdmin() || bracketLocked()) ? "all" : "mine";
+        clearTimeout(bracketTimer);
+        if (t && mode === "mine" && t.lock - Date.now() < 2e9) bracketTimer = setTimeout(watchBrackets, Math.max(1000, t.lock - Date.now() + 1500));   // others' entries open at the lock
+        if (mode === bracketMode) return;
+        bracketMode = mode;
+        if (bracketUnsub) { bracketUnsub(); bracketUnsub = null; }
+        if (!mode) { bracketMap = new Map(); changed(); return; }
+        const q = mode === "all" ? col("brackets") : F.query(col("brackets"), F.where("authorUid", "==", uidNow));
+        bracketUnsub = F.onSnapshot(q, s => { bracketMap = new Map(s.docs.map(d => [d.id, d.data()])); changed(); }, e => console.error("brackets", e));
+    }
+    const bracketEntries = () => [...bracketMap].map(([id, d]) => ({ id, profileId: d.authorUid, picks: d.picks || {}, tiebreak: d.tiebreak ?? null, updatedAt: ms(d.updatedAt) || 0 }));
+    function saveBracketEntry(picks, tiebreak) {
+        const t = tournament();
+        if (!t) throw new Error("The bracket isn't set up yet.");
+        if (Date.now() >= t.lock) throw new Error("The bracket is locked.");
+        const d = clean({ authorUid: uidNow, picks, tiebreak: tiebreak == null ? null : tiebreak, updatedAt: Date.now() });
+        bracketMap.set(uidNow, d); changed();
+        return F.setDoc(ref("brackets", uidNow), d);
+    }
+    function saveTournament(t) {                                       // admins
+        const d = { ...clean({ year: t.year, regions: t.regions, results: t.results || {}, finalScore: t.finalScore ?? null }), lock: F.Timestamp.fromMillis(t.lock) };
+        run([["settings", "bracket", d]], () => F.setDoc(ref("settings", "bracket"), d));
+    }
+    function deleteBracketEntry(id) { bracketMap.delete(id); changed(); return F.deleteDoc(ref("brackets", id)); }
+
     /* ---------- Flags ---------- generic shared records, one per flag game / player */
     const recs = mode => build().flags.filter(p => p.mode === mode);
     function putRec(r) {
@@ -507,6 +541,7 @@ const Store = (() => {
             want.delete(c); got(); changed();
             if (c === "bets") { loadStakes(); if (ready.done) reconcileShared(); }
             if (c === "members") { const m = raw.members.get(uidNow); if (m) role = m.role; }
+            if (c === "settings" || c === "members") watchBrackets();
         }, e => fail(c, e)));
 
         // our own shared leaderboard copies
@@ -514,6 +549,7 @@ const Store = (() => {
             sharedMine = new Map(s.docs.map(d => [d.id, d.data()]));
         }, () => {});
 
+        ready.then(watchBrackets);
         setTimeout(() => { if (!ready.done) { ready.done = true; resolveReady(); setStatus("error"); toast("Slow connection: some data may be missing."); } }, 20000);
         window.addEventListener("offline", () => setStatus("error"));
         window.addEventListener("online", () => setStatus("synced"));
@@ -539,6 +575,7 @@ const Store = (() => {
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
+        tournament, bracketLocked, bracketEnabled, bracketEntries, saveBracketEntry, saveTournament, deleteBracketEntry,
         squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
         bets, removedBets, addBet, setLegStatus, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
         betStatus, betProfit, multiplier, exposure, fmtOdds, money, unitsOf,
