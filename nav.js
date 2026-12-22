@@ -110,6 +110,7 @@
             ? (n ? `Offline \u00b7 ${n} change${n > 1 ? "s" : ""} waiting` : "Offline \u00b7 retrying") + (Store.sync.lastError() ? ` (${Store.sync.lastError()})` : "")
             : (LABEL[s] || s);
         el.dataset.state = s;
+        el.hidden = s !== "error";                       // only speak up when something is wrong (offline), not on every page
     };
     show(Store.sync.status());
     Store.sync.onStatus(show);

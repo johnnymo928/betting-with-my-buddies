@@ -876,3 +876,4 @@ input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--te
 .tab-off{display:none!important}
 
 .game .add-bet{flex-basis:100%;text-align:center;text-decoration:none;white-space:nowrap;margin:6px 0 0;padding:8px 12px;font-size:13px}
+.sync[hidden]{display:none}
