@@ -911,7 +911,7 @@ input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--te
 }
 .tv-btn{margin-left:0}
 body.tv{padding-left:0!important;font-size:120%}
-body.tv .sidenav,body.tv .topbar .qr,body.tv .version,body.tv .slip-actions{display:none!important}
+body.tv .sidenav,body.tv .topbar .qr,body.tv .version,body.tv .slip-actions,body.tv .add-bet{display:none!important}
 body.tv .game{padding:16px 18px}
 body.tv .game .team .name{font-size:1.15em}
 body.tv .game .score{font-size:1.5em}
