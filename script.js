@@ -35,9 +35,9 @@ const state = {};   // per-league: { games, page, timer, error }
 /* ---------- Sport picker: football (NFL + NCAAF panels) or one of NBA / NHL / MLB ---------- */
 let sport = "football";
 try { const v = localStorage.getItem("bwmb.sport"); if (["football", "nba", "ncaam", "ncaaw", "nhl", "mlb"].includes(v)) sport = v; } catch (e) {}
-const isActive = key => key === "more" ? sport !== "football" : sport === "football";
-const sportOk = v => v === "football" ? Store.sport() === "football" : Store.allowsLeague(v);
-if (!sportOk(sport)) sport = Store.sport() === "football" ? "football" : Store.SPORTS[Store.sport()].leagues[0];
+const isActive = key => key === "more" ? sport !== "football" : sport === "football" && Store.allowsLeague(key);   // key is "nfl" or "ncaaf"
+const sportOk = v => v === "football" ? (Store.allowsLeague("nfl") || Store.allowsLeague("ncaaf")) : Store.allowsLeague(v);
+if (!sportOk(sport)) { const first = Store.SPORTS[Store.sport()].leagues[0]; sport = ["nfl", "ncaaf"].includes(first) ? "football" : first; }
 if (sport !== "football") { FEEDS.more.leagues = [sport]; FEEDS.more.label = sport.toUpperCase(); }
 const $ = id => document.getElementById(id);
 

@@ -84,12 +84,17 @@ const Store = (() => {
     const me = () => { const m = build().members.find(x => x.id === uidNow); return { uid: uidNow, name: m?.name || userDoc?.displayName || "", role, shareDefault: !!userDoc?.shareDefault }; };
     const isAdmin = () => role === "owner" || role === "admin";
     const isOwner = () => role === "owner";
-    // A group is limited to one sport. Groups made before this existed (no sport saved) are football.
+    // A group is limited to one sport, and college is never mixed with pro. Groups made before this existed (no sport saved) are football, which is the old NFL + college combination.
     const SPORTS = {
-        football:   { label: "Football (NFL + college)",         leagues: ["nfl", "ncaaf"] },
-        basketball: { label: "Basketball (NBA + college)",       leagues: ["nba", "ncaam", "ncaaw"] },
-        hockey:     { label: "Hockey (NHL)",                     leagues: ["nhl"] },
-        baseball:   { label: "Baseball (MLB)",                   leagues: ["mlb"] }
+        nfl:   { label: "NFL (pro football)",                    leagues: ["nfl"] },
+        ncaaf: { label: "College football",                      leagues: ["ncaaf"] },
+        nba:   { label: "NBA (pro basketball)",                  leagues: ["nba"] },
+        ncaab: { label: "College basketball (men's + women's)",  leagues: ["ncaam", "ncaaw"] },
+        nhl:   { label: "NHL (hockey)",                          leagues: ["nhl"] },
+        mlb:   { label: "MLB (baseball)",                        leagues: ["mlb"] },
+        // old combined values, kept only for groups made before college and pro were split (not offered to new groups)
+        football:   { label: "Football (NFL + college): old setting", leagues: ["nfl", "ncaaf"], legacy: true },
+        basketball: { label: "Basketball (NBA + college): old setting", leagues: ["nba", "ncaam", "ncaaw"], legacy: true }
     };
     const sport = () => SPORTS[gdoc?.sport] ? gdoc.sport : "football";
     const allowsLeague = lg => SPORTS[sport()].leagues.includes(lg);

@@ -34,7 +34,12 @@ onAuthStateChanged(auth, async u => {
     $("owner-panel").hidden = myRole !== "owner";
     $("g-name").value = group.name;
     $("g-global").checked = !!group.allowGlobal;
-    $("g-sport").value = group.sport || "football";
+    const cur = group.sport || "football";
+    if (cur === "football" || cur === "basketball") {      // made before college and pro were split: show the old setting until the owner picks
+        const o = new Option(cur === "football" ? "Football (NFL + college): old setting, pick one" : "Basketball (NBA + college): old setting, pick one", cur);
+        $("g-sport").prepend(o);
+    }
+    $("g-sport").value = cur;
     $("code").textContent = group.inviteCode;
     unsubs.push(onSnapshot(collection(db, "groups", gid, "members"), s => {
         members = s.docs.map(d => ({ uid: d.id, ...d.data() }));

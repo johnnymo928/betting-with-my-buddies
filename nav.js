@@ -17,8 +17,8 @@
     nav.className = "nav";
     const draw = () => {
         nav.innerHTML = links
-            .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.sport() === "football"))
-            .filter(([href]) => href !== "flags.html" || Store.sport() === "football")
+            .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.allowsLeague("nfl")))
+            .filter(([href]) => href !== "flags.html" || Store.allowsLeague("nfl"))
             .filter(([href]) => href !== "admin.html" || Store.isAdmin())          // admins and the owner only
             .map(([href, label, inGroup]) =>
                 `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`).join("");
