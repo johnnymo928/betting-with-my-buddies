@@ -32,13 +32,10 @@ const FEEDS = {
 
 const state = {};   // per-league: { games, page, timer, error }
 
-/* ---------- Sport picker: football (NFL + NCAAF panels) or one of NBA / NHL / MLB ---------- */
-let sport = "football";
-try { const v = localStorage.getItem("bwmb.sport"); if (["football", "nba", "ncaam", "ncaaw", "nhl", "mlb"].includes(v)) sport = v; } catch (e) {}
-const isActive = key => key === "more" ? sport !== "football" : sport === "football" && Store.allowsLeague(key);   // key is "nfl" or "ncaaf"
-const sportOk = v => v === "football" ? (Store.allowsLeague("nfl") || Store.allowsLeague("ncaaf")) : Store.allowsLeague(v);
-if (!sportOk(sport)) { const first = Store.SPORTS[Store.sport()].leagues[0]; sport = ["nfl", "ncaaf"].includes(first) ? "football" : first; }
-if (sport !== "football") { FEEDS.more.leagues = [sport]; FEEDS.more.label = sport.toUpperCase(); }
+/* ---------- The sport being viewed (set by the switcher in the nav) ---------- */
+const VIEW = Store.view();
+const isActive = key => key === "more" ? !["nfl", "ncaaf"].includes(VIEW) : key === VIEW;     // NFL and NCAAF have their own panels
+if (isActive("more")) { FEEDS.more.leagues = Store.SPORTS[VIEW].leagues; FEEDS.more.label = Store.SPORTS[VIEW].short; }
 const $ = id => document.getElementById(id);
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
@@ -422,21 +419,7 @@ for (const key of Object.keys(FEEDS)) {
 }
 startRotation();
 
-[...$("sport-pick").options].forEach(o => { if (!sportOk(o.value)) o.remove(); });
-if ($("sport-pick").options.length < 2) document.querySelector(".sport-bar").hidden = true;      // only one sport: nothing to pick
-$("sport-pick").value = sport;
-$("sport-pick").addEventListener("change", e => {
-    sport = e.target.value;
-    try { localStorage.setItem("bwmb.sport", sport); } catch (err) {}
-    if (sport !== "football") {
-        FEEDS.more.leagues = [sport]; FEEDS.more.label = sport.toUpperCase();
-        Object.assign(state.more, { games: [], page: 0, error: false, loaded: false });
-    }
-    $("more-tag").textContent = sport.toUpperCase();
-    for (const key of Object.keys(FEEDS)) { renderLeague(key); loadLeague(key); }
-    updateTicker();
-});
-$("more-tag").textContent = sport.toUpperCase();
+$("more-tag").textContent = Store.SPORTS[VIEW].short;
 
 renderBets();
 liveTick();

@@ -34,12 +34,8 @@ onAuthStateChanged(auth, async u => {
     $("owner-panel").hidden = myRole !== "owner";
     $("g-name").value = group.name;
     $("g-global").checked = !!group.allowGlobal;
-    const cur = group.sport || "football";
-    if (cur === "football" || cur === "basketball") {      // made before college and pro were split: show the old setting until the owner picks
-        const o = new Option(cur === "football" ? "Football (NFL + college): old setting, pick one" : "Basketball (NBA + college): old setting, pick one", cur);
-        $("g-sport").prepend(o);
-    }
-    $("g-sport").value = cur;
+    const legacy = group.sports || (group.sport === "basketball" ? ["nba", "ncaab"] : group.sport && group.sport !== "football" ? [group.sport] : ["nfl", "ncaaf"]);
+    document.querySelectorAll('input[name="g-sports"]').forEach(x => { x.checked = legacy.includes(x.value); });
     $("code").textContent = group.inviteCode;
     unsubs.push(onSnapshot(collection(db, "groups", gid, "members"), s => {
         members = s.docs.map(d => ({ uid: d.id, ...d.data() }));
@@ -143,11 +139,12 @@ $("name-form").onsubmit = async e => {
     try { await updateDoc(doc(db, "groups", gid), { name }); group.name = name; $("gname").textContent = name; }
     catch { fail("owner-error", "Couldn't rename the group."); }
 };
-$("g-sport").onchange = async e => {
+$("g-sports").onchange = async e => {
     fail("owner-error", "");
-    const prev = group.sport || "football";
-    try { await updateDoc(doc(db, "groups", gid), { sport: e.target.value }); group.sport = e.target.value; }
-    catch { e.target.value = prev; fail("owner-error", "Couldn't change the sport."); }
+    const sports = [...document.querySelectorAll('input[name="g-sports"]:checked')].map(x => x.value);
+    if (!sports.length) { e.target.checked = true; return fail("owner-error", "A group needs at least one sport."); }
+    try { await updateDoc(doc(db, "groups", gid), { sports }); group.sports = sports; }
+    catch { e.target.checked = !e.target.checked; fail("owner-error", "Couldn't change the sports."); }
 };
 $("g-global").onchange = async e => {
     fail("owner-error", "");

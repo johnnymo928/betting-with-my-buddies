@@ -84,21 +84,30 @@ const Store = (() => {
     const me = () => { const m = build().members.find(x => x.id === uidNow); return { uid: uidNow, name: m?.name || userDoc?.displayName || "", role, shareDefault: !!userDoc?.shareDefault }; };
     const isAdmin = () => role === "owner" || role === "admin";
     const isOwner = () => role === "owner";
-    // A group is limited to one sport, and college is never mixed with pro. Groups made before this existed (no sport saved) are football, which is the old NFL + college combination.
+    // A group picks the sports it plays (one or several). College is never mixed with pro, and each sport is viewed on its own:
+    // the switcher in the nav sets the one you are looking at, and bets, scores and stats show only that sport. Squares ignore it.
     const SPORTS = {
-        nfl:   { label: "NFL (pro football)",                    leagues: ["nfl"] },
-        ncaaf: { label: "College football",                      leagues: ["ncaaf"] },
-        nba:   { label: "NBA (pro basketball)",                  leagues: ["nba"] },
-        ncaab: { label: "College basketball (men's + women's)",  leagues: ["ncaam", "ncaaw"] },
-        nhl:   { label: "NHL (hockey)",                          leagues: ["nhl"] },
-        mlb:   { label: "MLB (baseball)",                        leagues: ["mlb"] },
-        // old combined values, kept only for groups made before college and pro were split (not offered to new groups)
-        football:   { label: "Football (NFL + college): old setting", leagues: ["nfl", "ncaaf"], legacy: true },
-        basketball: { label: "Basketball (NBA + college): old setting", leagues: ["nba", "ncaam", "ncaaw"], legacy: true }
+        nfl:   { label: "NFL (pro football)",                   short: "NFL",   leagues: ["nfl"] },
+        ncaaf: { label: "College football",                     short: "NCAAF", leagues: ["ncaaf"] },
+        nba:   { label: "NBA (pro basketball)",                 short: "NBA",   leagues: ["nba"] },
+        ncaab: { label: "College basketball (men's + women's)", short: "NCAAB", leagues: ["ncaam", "ncaaw"] },
+        nhl:   { label: "NHL (hockey)",                         short: "NHL",   leagues: ["nhl"] },
+        mlb:   { label: "MLB (baseball)",                       short: "MLB",   leagues: ["mlb"] }
     };
-    const sport = () => SPORTS[gdoc?.sport] ? gdoc.sport : "football";
-    const allowsLeague = lg => SPORTS[sport()].leagues.includes(lg);
-    const group = () => ({ id: gid, name: gdoc?.name || "", allowGlobal: !!gdoc?.allowGlobal, inviteCode: gdoc?.inviteCode, sport: sport() });
+    const LEAGUE_SPORT = { nfl: "nfl", ncaaf: "ncaaf", nba: "nba", ncaam: "ncaab", ncaaw: "ncaab", nhl: "nhl", mlb: "mlb" };
+    const sports = () => {
+        const list = (Array.isArray(gdoc?.sports) ? gdoc.sports : []).filter(s => SPORTS[s]);
+        if (list.length) return list;
+        // groups made before this existed: "football" meant NFL and college football together
+        return gdoc?.sport === "basketball" ? ["nba", "ncaab"] : SPORTS[gdoc?.sport] ? [gdoc.sport] : ["nfl", "ncaaf"];
+    };
+    const viewKey = () => "bwmb.view." + gid;
+    const viewSport = () => { let v = null; try { v = localStorage.getItem(viewKey()); } catch (e) {} return sports().includes(v) ? v : sports()[0]; };
+    const setView = v => { if (!sports().includes(v)) return; try { localStorage.setItem(viewKey(), v); } catch (e) {} location.reload(); };
+    const allowsLeague = lg => SPORTS[viewSport()].leagues.includes(lg);
+    // the sports a bet belongs to, from its legs. A bet with no league on any leg (typed by hand) shows in every view.
+    const betSports = b => [...new Set((b.legs || []).map(l => LEAGUE_SPORT[l.pick?.league]).filter(Boolean))];
+    const group = () => ({ id: gid, name: gdoc?.name || "", allowGlobal: !!gdoc?.allowGlobal, inviteCode: gdoc?.inviteCode, sports: sports() });
     const canGrade = bet => !!bet && (isAdmin() || bet.authorUid === uidNow);
 
     /* ---------- low-level write helpers ---------- */
@@ -146,7 +155,9 @@ const Store = (() => {
        bet = { id, profileId (the author's uid), createdAt, type, stake, odds, legs, private, book, status, units, kickoff }
        A private bet keeps its stake in bets/{id}/private/stake: only the author and the group's admins can read it. */
     const byNewest = (a, b) => b.createdAt - a.createdAt;
-    const bets = () => build().bets.filter(b => !b.deleted).sort(byNewest);
+    const allBets = () => build().bets.filter(b => !b.deleted).sort(byNewest);
+    // the bets of the sport being viewed; bets({ all: true }) is every sport (used for grading and the admin page)
+    const bets = opt => allBets().filter(b => { if (opt?.all) return true; const s = betSports(b); return !s.length || s.includes(viewSport()); });
     const removedBets = () => build().bets.filter(b => b.deleted).sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
     const multiplier = odds => odds > 0 ? odds / 100 : 100 / -odds;
     const betStatus = bet => {
@@ -518,7 +529,7 @@ const Store = (() => {
 
     return {
         ready, sync: { enabled: true, status: () => syncStatus, pending: () => pendingN, onStatus: f => statusListeners.push(f), pull: async () => {} },
-        COLORS, esc, uid, me, group, SPORTS, sport, allowsLeague, isAdmin, isOwner, canGrade, signOut,
+        COLORS, esc, uid, me, group, SPORTS, sports, view: viewSport, setView, allowsLeague, betSports, isAdmin, isOwner, canGrade, signOut,
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,

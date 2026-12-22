@@ -66,7 +66,7 @@ test("author, admins and superadmin can read a private stake", async () => {
 test("anyone signed in can create a group and become owner (batch)", async () => {
   const db = as("newbie");
   const b = writeBatch(db);
-  b.set(doc(db, "groups/g2"), { name: "Mine", ownerUid: "newbie", inviteCode: "ZZZ", status: "active", sport: "nfl",
+  b.set(doc(db, "groups/g2"), { name: "Mine", ownerUid: "newbie", inviteCode: "ZZZ", status: "active", sports: ["nfl"],
     allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null });
   b.set(doc(db, "groups/g2/members/newbie"), { role: "owner", profileName: "N", joinedAt: Timestamp.now() });
   b.set(doc(db, "inviteCodes/ZZZ"), { gid: "g2" });
@@ -254,20 +254,22 @@ test("superadmin can list all groups; a normal user cannot", async () => {
   await assertFails(getDocs(collection(as("mem"), "groups")));
 });
 
-test("a group must be created with a valid sport; the owner can change it, members cannot", async () => {
+test("a group is created with one or more valid sports; the owner can change them, members cannot", async () => {
+  const g = (o = {}) => ({ name: "Hoops", ownerUid: "newbie2", inviteCode: "A", status: "active", sports: ["nba", "ncaab"], allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null, ...o });
   const db = as("newbie2");
-  await assertFails(setDoc(doc(db, "groups/g3"), { name: "No sport", ownerUid: "newbie2", inviteCode: "A", status: "active", allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null }));
-  await assertFails(setDoc(doc(db, "groups/g3"), { name: "Bad", ownerUid: "newbie2", inviteCode: "A", status: "active", sport: "curling", allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null }));
-  await assertSucceeds(setDoc(doc(db, "groups/g3"), { name: "Hoops", ownerUid: "newbie2", inviteCode: "A", status: "active", sport: "ncaab", allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null }));
-  await assertSucceeds(updateDoc(doc(db, "groups/g3"), { sport: "nhl" }));
-  await assertFails(updateDoc(doc(db, "groups/g3"), { sport: "curling" }));
-  await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { sport: "nhl" }));
+  { const x = g(); delete x.sports; await assertFails(setDoc(doc(db, "groups/g3"), x)); }
+  await assertFails(setDoc(doc(db, "groups/g3"), g({ sports: [] })));
+  await assertFails(setDoc(doc(db, "groups/g3"), g({ sports: ["curling"] })));
+  await assertFails(setDoc(doc(db, "groups/g3"), g({ sports: ["football"] })));
+  await assertSucceeds(setDoc(doc(db, "groups/g3"), g()));
+  await assertSucceeds(updateDoc(doc(db, "groups/g3"), { sports: ["nhl", "mlb", "nfl"] }));
+  await assertFails(updateDoc(doc(db, "groups/g3"), { sports: [] }));
+  await assertFails(updateDoc(doc(db, "groups/g3"), { sports: ["curling"] }));
+  await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { sports: ["nhl"] }));
 });
-
-test("a group made before the split keeps its old sport and can still be renamed, but cannot be set to a combined value again", async () => {
+test("a group made before sports existed can still be renamed and can then choose sports", async () => {
   await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "groups/old1"), { name: "Old", ownerUid: "oldowner", inviteCode: "OLD", status: "active", sport: "football", allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null }));
   const db = as("oldowner");
   await assertSucceeds(updateDoc(doc(db, "groups/old1"), { name: "Old renamed" }));
-  await assertSucceeds(updateDoc(doc(db, "groups/old1"), { sport: "ncaaf" }));
-  await assertFails(updateDoc(doc(db, "groups/old1"), { sport: "football" }));
+  await assertSucceeds(updateDoc(doc(db, "groups/old1"), { sports: ["nfl", "ncaaf"] }));
 });

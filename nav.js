@@ -17,13 +17,22 @@
     nav.className = "nav";
     const draw = () => {
         nav.innerHTML = links
-            .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.allowsLeague("nfl")))
-            .filter(([href]) => href !== "flags.html" || Store.allowsLeague("nfl"))
+            .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.view() === "nfl"))
+            .filter(([href]) => href !== "flags.html" || Store.view() === "nfl")
             .filter(([href]) => href !== "admin.html" || Store.isAdmin())          // admins and the owner only
             .map(([href, label, inGroup]) =>
                 `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`).join("");
     };
     draw();
+    if (Store.sports().length > 1) {                       // one-sport groups have nothing to switch
+        const sw = document.createElement("label");
+        sw.className = "sport-switch";
+        sw.innerHTML = `Sport <select aria-label="Choose a sport">${Store.sports().map(s => `<option value="${s}" ${s === Store.view() ? "selected" : ""}>${Store.SPORTS[s].short}</option>`).join("")}</select>`;
+        sw.querySelector("select").onchange = e => Store.setView(e.target.value);
+        nav.after(sw);
+        const bar0 = document.querySelector(".topbar");
+        if (bar0 && !sw.parentNode) bar0.appendChild(sw);
+    }
     window.addEventListener("storage", draw);          // fires when the data changes
     const bar = document.querySelector(".topbar");
     bar.insertBefore(nav, bar.querySelector(".topright") || document.getElementById("clock"));

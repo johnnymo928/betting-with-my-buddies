@@ -18,7 +18,7 @@ function showTools() {
 
 /* ---------- Bets ---------- */
 function renderBets() {
-    const list = Store.bets();
+    const list = Store.bets({ all: true });
     $("admin-bets").innerHTML = list.length
         ? list.map(b => `<div class="admin-bet">${UI.betCard(b)}<button class="btn danger" data-remove="${b.id}">Remove bet</button></div>`).join("")
         : `<div class="empty">No bets yet.</div>`;
@@ -51,7 +51,7 @@ $("removed-bets").onclick = e => {
 function renderComments() {
     const list = Store.allComments().slice(0, 60);
     $("admin-comments").innerHTML = list.length ? list.map(c => {
-        const p = Store.profile(c.profileId), bet = Store.bets().find(b => b.id === c.betId);
+        const p = Store.profile(c.profileId), bet = Store.bets({ all: true }).find(b => b.id === c.betId);
         return `<div class="admin-comment">
             <span><b style="color:${esc(p?.color || "#aaa")}">${esc(p?.name || "Someone")}</b> ${esc(c.text)}
             <span class="muted">on ${esc(bet ? (bet.type === "parlay" ? bet.legs.length + "-leg parlay" : bet.legs[0].text) : "a removed bet")} \u00b7 ${new Date(c.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span></span>
@@ -140,7 +140,6 @@ async function loadSqGames() {
             : `<option value="">No upcoming games found</option>`;
     } catch { $("sqf-game").innerHTML = `<option value="">Couldn't load games</option>`; sqGames = []; }
 }
-[...$("sqf-league").options].forEach(o => { if (o.value !== "custom" && !Store.allowsLeague(o.value)) o.remove(); });
 $("sqf-league").onchange = loadSqGames;
 
 $("sq-form").onsubmit = e => {

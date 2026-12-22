@@ -205,7 +205,7 @@ const Live = (() => {
        Returns how many legs were checked (0 means nothing to render). */
     async function refresh() {
         const targets = [];
-        Store.bets().forEach(b => b.legs.forEach(l => {
+        Store.bets({ all: true }).forEach(b => b.legs.forEach(l => {
             if (l.pick && l.status === "pending") targets.push({ bet: b, leg: l });
         }));
         if (!targets.length) return 0;

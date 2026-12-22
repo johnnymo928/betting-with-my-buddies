@@ -73,17 +73,15 @@
             <label>Group name
                 <input type="text" id="group-name" maxlength="60" placeholder="e.g. Sunday Degenerates">
             </label>
-            <label>Sport
-                <select id="group-sport">
-                    <option value="nfl">NFL (pro football)</option>
-                    <option value="ncaaf">College football</option>
-                    <option value="nba">NBA (pro basketball)</option>
-                    <option value="ncaab">College basketball (men's + women's)</option>
-                    <option value="nhl">NHL (hockey)</option>
-                    <option value="mlb">MLB (baseball)</option>
-                </select>
-            </label>
-            <p class="hint">A group follows one sport. The owner can change it later.</p>
+            <fieldset class="sport-set"><legend>Sports</legend>
+                <label class="check"><input type="checkbox" name="group-sports" value="nfl" checked> NFL (pro football)</label>
+                <label class="check"><input type="checkbox" name="group-sports" value="ncaaf"> College football</label>
+                <label class="check"><input type="checkbox" name="group-sports" value="nba"> NBA (pro basketball)</label>
+                <label class="check"><input type="checkbox" name="group-sports" value="ncaab"> College basketball (men's + women's)</label>
+                <label class="check"><input type="checkbox" name="group-sports" value="nhl"> NHL (hockey)</label>
+                <label class="check"><input type="checkbox" name="group-sports" value="mlb"> MLB (baseball)</label>
+            </fieldset>
+            <p class="hint">Pick the sports your group plays. Each sport is shown on its own, and squares can use any sport. The owner can change this later.</p>
             <p class="form-error" id="create-error" role="alert"></p>
             <button class="btn primary" type="submit">Create group</button>
         </form>

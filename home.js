@@ -162,12 +162,14 @@ $("create-form").addEventListener("submit", async ev => {
     err.textContent = "";
     const name = $("group-name").value.trim();
     if (!name) { err.textContent = "Give your group a name."; return; }
+    const sports = [...document.querySelectorAll('input[name="group-sports"]:checked')].map(x => x.value);
+    if (!sports.length) { err.textContent = "Pick at least one sport."; return; }
     const btn = ev.submitter; if (btn) btn.disabled = true;
     try {
         const gref = doc(collection(db, "groups"));
         const code = newCode();
         const b = writeBatch(db);
-        b.set(gref, { name, ownerUid: user.uid, inviteCode: code, status: "active", allowGlobal: false, sport: $("group-sport").value,
+        b.set(gref, { name, ownerUid: user.uid, inviteCode: code, status: "active", allowGlobal: false, sports,
             createdAt: serverTimestamp(), deletedAt: null, deletedBy: null });
         b.set(doc(db, "groups", gref.id, "members", user.uid), { role: "owner", profileName: userName, joinedAt: serverTimestamp() });
         b.set(doc(db, "inviteCodes", code), { gid: gref.id });

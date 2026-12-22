@@ -71,7 +71,9 @@ service cloud.firestore {
         && request.resource.data.ownerUid == uid()
         && request.resource.data.status == 'active'
         && request.resource.data.allowGlobal == false
-        && request.resource.data.sport in ['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb']
+        && request.resource.data.sports is list
+        && request.resource.data.sports.size() >= 1
+        && request.resource.data.sports.hasOnly(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb'])
         && request.resource.data.deletedAt == null
         && request.resource.data.deletedBy == null
         && request.resource.data.name is string
@@ -88,9 +90,11 @@ service cloud.firestore {
               // normal settings while active
               (resource.data.status == 'active'
                 && request.resource.data.status == 'active'
-                && only(['name', 'allowGlobal', 'inviteCode', 'sport'])
-                // college and pro are never mixed; groups made earlier keep their old combined value until the owner picks one
-                && (request.resource.data.sport == resource.data.get('sport', 'football') || request.resource.data.sport in ['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb']))
+                && only(['name', 'allowGlobal', 'inviteCode', 'sports'])
+                // a group plays one or more sports; college and pro are separate choices
+                && (!('sports' in request.resource.data)
+                    || (request.resource.data.sports is list && request.resource.data.sports.size() >= 1
+                        && request.resource.data.sports.hasOnly(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb']))))
               // soft delete
               || (resource.data.status == 'active'
                   && request.resource.data.status == 'deleted'
