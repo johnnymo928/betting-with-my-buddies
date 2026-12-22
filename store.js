@@ -92,9 +92,10 @@ const Store = (() => {
         nba:   { label: "NBA (pro basketball)",                 short: "NBA",   leagues: ["nba"] },
         ncaab: { label: "College basketball (men's + women's)", short: "NCAAB", leagues: ["ncaam", "ncaaw"] },
         nhl:   { label: "NHL (hockey)",                         short: "NHL",   leagues: ["nhl"] },
-        mlb:   { label: "MLB (baseball)",                       short: "MLB",   leagues: ["mlb"] }
+        mlb:   { label: "MLB (baseball)",                       short: "MLB",   leagues: ["mlb"] },
+        soccer: { label: "Soccer (Premier League, MLS, Champions League, World Cup)", short: "Soccer", leagues: ["epl", "mls", "ucl", "wc"] }
     };
-    const LEAGUE_SPORT = { nfl: "nfl", ncaaf: "ncaaf", nba: "nba", ncaam: "ncaab", ncaaw: "ncaab", nhl: "nhl", mlb: "mlb" };
+    const LEAGUE_SPORT = { nfl: "nfl", ncaaf: "ncaaf", nba: "nba", ncaam: "ncaab", ncaaw: "ncaab", nhl: "nhl", mlb: "mlb", epl: "soccer", mls: "soccer", ucl: "soccer", wc: "soccer" };
     const sports = () => {
         const list = (Array.isArray(gdoc?.sports) ? gdoc.sports : []).filter(s => SPORTS[s]);
         if (list.length) return list;

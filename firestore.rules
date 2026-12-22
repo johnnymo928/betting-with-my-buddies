@@ -73,7 +73,7 @@ service cloud.firestore {
         && request.resource.data.allowGlobal == false
         && request.resource.data.sports is list
         && request.resource.data.sports.size() >= 1
-        && request.resource.data.sports.hasOnly(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb'])
+        && request.resource.data.sports.hasOnly(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb', 'soccer'])
         && request.resource.data.deletedAt == null
         && request.resource.data.deletedBy == null
         && request.resource.data.name is string
@@ -94,7 +94,7 @@ service cloud.firestore {
                 // a group plays one or more sports; college and pro are separate choices
                 && (!('sports' in request.resource.data)
                     || (request.resource.data.sports is list && request.resource.data.sports.size() >= 1
-                        && request.resource.data.sports.hasOnly(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb']))))
+                        && request.resource.data.sports.hasOnly(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb', 'soccer']))))
               // soft delete
               || (resource.data.status == 'active'
                   && request.resource.data.status == 'deleted'

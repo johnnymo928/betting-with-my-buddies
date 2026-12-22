@@ -10,6 +10,8 @@ const KINDS = [
     ["ml", "Moneyline"],
     ["total", "Game total (Over/Under)"],
     ["teamtotal", "Team total (one team Over/Under)"],
+    ["result", "Match result (home / draw / away)"],      // soccer
+    ["btts", "Both teams to score"],                       // soccer
     ["prop", "Player prop"]
 ];
 // sensible default stat per position when a player is picked
@@ -55,6 +57,10 @@ function legRow() {
                     <option value="ncaaw">College Basketball (Women's)</option>
                     <option value="nhl">NHL Hockey</option>
                     <option value="mlb">MLB Baseball</option>
+                    <option value="epl">Soccer: Premier League</option>
+                    <option value="mls">Soccer: MLS</option>
+                    <option value="ucl">Soccer: Champions League</option>
+                    <option value="wc">Soccer: World Cup</option>
                 </select>
             </label>
             <label class="f-game-wrap">Game <select class="f-game"></select></label>
@@ -117,6 +123,12 @@ function legRow() {
                 <label>Total (points, goals or runs) <input type="number" step="0.5" min="0" class="f-line" placeholder="48.5"></label>`;
             const t = st.game?.line?.total;
             if (t != null) q(".f-line").value = t;
+        } else if (kind === "result") {
+            const [away, home] = st.game ? st.game.teams : [{ name: "Away" }, { name: "Home" }];
+            box.innerHTML = `<label>Result <select class="f-outcome">
+                <option value="home">${esc(home.name)} win</option><option value="draw">Draw</option><option value="away">${esc(away.name)} win</option></select></label>`;
+        } else if (kind === "btts") {
+            box.innerHTML = `<label>Both teams to score <select class="f-side"><option value="yes">Yes</option><option value="no">No</option></select></label>`;
         } else if (kind === "teamtotal") {
             box.innerHTML = `
                 <label>Team <select class="f-team">${teamOpts(false)}</select></label>
@@ -409,6 +421,17 @@ function legRow() {
             const pick = { ...base, teamId: t.id, teamAbbr: t.abbr, oppId: o.id, ...(kind === "spread" ? { line } : {}) };
             return { pick, text: kind === "spread" ? `${t.name} ${fmt(line)} (${g.label})` : `${t.name} ML (${g.label})` };
         }
+        if (kind === "result") {
+            const outcome = q(".f-outcome").value, [away, home] = g.teams;
+            return {
+                pick: { ...base, outcome, awayId: away.id, homeId: home.id },
+                text: outcome === "draw" ? `Draw (${g.label})` : `${(outcome === "home" ? home : away).name} to win, 3-way (${g.label})`
+            };
+        }
+        if (kind === "btts") {
+            const side = q(".f-side").value;
+            return { pick: { ...base, side, awayId: g.teams[0].id, homeId: g.teams[1].id }, text: `Both teams to score: ${side === "yes" ? "Yes" : "No"} (${g.label})` };
+        }
         if (kind === "total") {
             needLine();
             const side = q(".f-side").value;
@@ -446,7 +469,9 @@ function legRow() {
     // Player props are not offered for college football (not legal in this state).
     function syncKinds() {
         const sel = q(".f-kind"), cur = sel.value;
-        const allowed = KINDS.filter(([k]) => !(k === "prop" && q(".f-league").value !== "nfl"));   // props: NFL only
+        const lg = q(".f-league").value, soccer = ["epl", "mls", "ucl", "wc"].includes(lg);
+        // props: NFL only. Match result and both-teams-to-score: soccer only (soccer uses the 3-way result, not a 2-way moneyline).
+        const allowed = KINDS.filter(([k]) => !(k === "prop" && lg !== "nfl") && !(["result", "btts"].includes(k) && !soccer) && !(k === "ml" && soccer));
         sel.innerHTML = opts(allowed, allowed.some(([k]) => k === cur) ? cur : "spread");
     }
     q(".f-league").onchange = () => { syncKinds(); loadGames(); };
@@ -654,7 +679,7 @@ function renderBets() {
 function drawBets() {
     const f = $("filter").value;
     const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
-    const KIND_WORDS = { spread: "spread", ml: "moneyline ml", total: "game total over under", teamtotal: "team total over under", prop: "player prop" };
+    const KIND_WORDS = { result: "match result draw 3-way", btts: "both teams to score", spread: "spread", ml: "moneyline ml", total: "game total over under", teamtotal: "team total over under", prop: "player prop" };
     const hay = b => (profileName(b) + " " + b.legs.map(l => l.text + " " + (KIND_WORDS[l.pick?.kind] || "")).join(" ")).toLowerCase();
     const list = Store.bets().filter(b => (!f || b.profileId === f) && words.every(w => hay(b).includes(w)));
     const x = Store.exposure(list);

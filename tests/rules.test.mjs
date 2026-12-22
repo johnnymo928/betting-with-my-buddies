@@ -262,7 +262,7 @@ test("a group is created with one or more valid sports; the owner can change the
   await assertFails(setDoc(doc(db, "groups/g3"), g({ sports: ["curling"] })));
   await assertFails(setDoc(doc(db, "groups/g3"), g({ sports: ["football"] })));
   await assertSucceeds(setDoc(doc(db, "groups/g3"), g()));
-  await assertSucceeds(updateDoc(doc(db, "groups/g3"), { sports: ["nhl", "mlb", "nfl"] }));
+  await assertSucceeds(updateDoc(doc(db, "groups/g3"), { sports: ["nhl", "mlb", "nfl", "soccer"] }));
   await assertFails(updateDoc(doc(db, "groups/g3"), { sports: [] }));
   await assertFails(updateDoc(doc(db, "groups/g3"), { sports: ["curling"] }));
   await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { sports: ["nhl"] }));

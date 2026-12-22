@@ -16,7 +16,12 @@ const Live = (() => {
         ncaam: { sport: "basketball", path: "mens-college-basketball",   label: "NCAAM", board: "mens-college-basketball/scoreboard?groups=50" },
         ncaaw: { sport: "basketball", path: "womens-college-basketball", label: "NCAAW", board: "womens-college-basketball/scoreboard?groups=50" },
         nhl:   { sport: "hockey",     path: "nhl",              label: "NHL",   board: "nhl/scoreboard" },
-        mlb:   { sport: "baseball",   path: "mlb",              label: "MLB",   board: "mlb/scoreboard" }
+        mlb:   { sport: "baseball",   path: "mlb",              label: "MLB",   board: "mlb/scoreboard" },
+        // soccer: ESPN's league slugs. More leagues are one line each (slug, e.g. "esp.1" for La Liga).
+        epl:   { sport: "soccer", path: "eng.1",          label: "Premier League",   board: "eng.1/scoreboard" },
+        mls:   { sport: "soccer", path: "usa.1",          label: "MLS",              board: "usa.1/scoreboard" },
+        ucl:   { sport: "soccer", path: "uefa.champions", label: "Champions League", board: "uefa.champions/scoreboard" },
+        wc:    { sport: "soccer", path: "fifa.world",     label: "World Cup",        board: "fifa.world/scoreboard" }
     };
     const url = (lg, tail) => `${API}${LEAGUES[lg].sport}/${tail}`;
     // ESPN's plain scoreboard for NBA, NHL and MLB shows one calendar day and flips late, so early in the day it can be
@@ -30,6 +35,8 @@ const Live = (() => {
         return out;
     };
     const events = async (lg, back, ahead) => {
+        // soccer plays on a few days a week, so look about a week ahead or the list is often empty
+        if (LEAGUES[lg].sport === "soccer" && ahead === undefined) ahead = 6;
         const parts = await Promise.all(boards(lg, back, ahead).map(t => getJSON(url(lg, t), 60000)));
         const seen = new Set();
         return parts.flatMap(d => d.events || []).filter(e => !seen.has(e.id) && seen.add(e.id));
@@ -81,7 +88,7 @@ const Live = (() => {
                 const odds = comp.odds?.[0];
                 // ESPN's "details" is the point spread in football and basketball. In hockey and baseball it is a
                 // moneyline (e.g. "NYY -150"), which would be wrong to prefill as a spread, so it is ignored there.
-                const m = ["hockey", "baseball"].includes(LEAGUES[league].sport) ? null
+                const m = ["hockey", "baseball", "soccer"].includes(LEAGUES[league].sport) ? null
                     : /^(\S+)\s+(-?\d+(?:\.\d+)?)$/.exec(odds?.details || "");   // e.g. "KC -6.5"
                 const tm = t => ({
                     id: String(t.id), abbr: t.abbreviation || t.shortDisplayName,
@@ -162,6 +169,24 @@ const Live = (() => {
             if (!played) return { ...r, grade: "pending", note: "No stats recorded for this player. Grade it by hand." };
             if (value === pick.line) return { ...r, grade: "pending", note: PUSH };
             return { ...r, grade: (over ? exceeded : !exceeded) ? "won" : "lost" };
+        }
+
+        if (pick.kind === "result") {                 // soccer 3-way: home win, draw or away win (as ESPN scores the match)
+            const a = score(pick.awayId), h = score(pick.homeId);
+            if (![a, h].every(Number.isFinite)) return { ...base, value: null, grade: "pending" };
+            const now = h > a ? "home" : h < a ? "away" : "draw";
+            const r = { ...base, value: h - a, text: `${h}\u2013${a}` };
+            if (!final) return { ...r, grade: "pending" };
+            return { ...r, grade: now === pick.outcome ? "won" : "lost" };
+        }
+
+        if (pick.kind === "btts") {                   // both teams to score
+            const a = score(pick.awayId), h = score(pick.homeId);
+            if (![a, h].every(Number.isFinite)) return { ...base, value: null, grade: "pending" };
+            const both = a > 0 && h > 0, yes = pick.side === "yes";
+            const r = { ...base, value: both ? 1 : 0, text: `${h}\u2013${a}` };
+            if (!final) return { ...r, grade: both ? (yes ? "won" : "lost") : "pending" };   // once both have scored it is settled
+            return { ...r, grade: yes === both ? "won" : "lost" };
         }
 
         if (pick.kind === "total") {

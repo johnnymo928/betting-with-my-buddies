@@ -39,7 +39,11 @@ const $ = id => document.getElementById(id);
 // Point the panels at the sport being viewed. Called at load and again when the switcher changes (no page reload).
 function applyView() {
     VIEW = Store.view();
-    if (isActive("more")) { FEEDS.more.leagues = Store.SPORTS[VIEW].leagues; FEEDS.more.label = Store.SPORTS[VIEW].short; }
+    if (isActive("more")) {
+        FEEDS.more.leagues = Store.SPORTS[VIEW].leagues; FEEDS.more.label = Store.SPORTS[VIEW].short;
+        const soccer = VIEW === "soccer";            // sparse matchdays: look 4 days ahead instead of today only
+        FEEDS.more.back = soccer ? 0 : 1; FEEDS.more.ahead = soccer ? 4 : 0;
+    }
     // only one scores panel shows at a time, so it takes the full width instead of leaving an empty column
     for (const k of ["nfl", "ncaaf"]) $(FEEDS[k].container).closest("section").classList.toggle("panel-wide", k === VIEW);
     $("more-tag").textContent = Store.SPORTS[VIEW].short;
@@ -75,7 +79,7 @@ function parseEvent(event, lg) {
         phase: st.state || "pre",                 // pre | in | post
         detail: st.shortDetail || "",
         spread: odds?.details || null,
-        lineLabel: ["NHL", "MLB"].includes(lg) ? "ML" : "LINE",       // hockey and baseball lines are moneylines
+        lineLabel: ["NHL", "MLB", "EPL", "MLS", "UCL", "WC"].includes(lg) ? "ML" : "LINE",       // hockey and baseball lines are moneylines
         total: odds?.overUnder ?? null
     };
 }
