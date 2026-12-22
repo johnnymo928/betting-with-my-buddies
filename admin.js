@@ -129,6 +129,7 @@ $("sqf-preset").onchange = applyPreset;
 $("sqf-ivs").addEventListener("input", () => { $("sqf-preset").value = "custom"; });      // hand edits switch it to Custom
 async function loadSqGames() {
     const lg = $("sqf-league").value, custom = lg === "custom";
+    if (["ncaam", "ncaaw"].includes(lg)) { $("sqf-preset").value = "halves"; applyPreset(); }     // two halves, not four quarters
     $("sqf-game-wrap").hidden = custom; $("sqf-custom").hidden = !custom; $("sqf-start-wrap").hidden = !custom;
     if (custom) return;
     $("sqf-game").innerHTML = `<option>Loading&hellip;</option>`;

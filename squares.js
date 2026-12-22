@@ -33,7 +33,8 @@ function scoreAt(b, iv) {
     const m = b.manual?.[iv.key];
     if (m && Number.isFinite(m[0]) && Number.isFinite(m[1])) return m;
     const s = scores[b.id]; if (!s) return null;
-    const n = PERIOD[iv.key] || 4;
+    // college basketball has two halves, so "halftime" (the q2 interval) is after period 1
+    const n = ["ncaam", "ncaaw"].includes(b.league) && iv.key === "q2" ? 1 : (PERIOD[iv.key] || 4);
     if (iv.key === "final") return s.state === "post" ? [s.awayTotal, s.homeTotal] : null;
     if (s.state !== "post" && s.period <= n) return null;       // that period is not finished yet
     const sum = arr => arr.slice(0, n).reduce((x, y) => x + y, 0);

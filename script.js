@@ -34,7 +34,7 @@ const state = {};   // per-league: { games, page, timer, error }
 
 /* ---------- Sport picker: football (NFL + NCAAF panels) or one of NBA / NHL / MLB ---------- */
 let sport = "football";
-try { const v = localStorage.getItem("bwmb.sport"); if (["football", "nba", "nhl", "mlb"].includes(v)) sport = v; } catch (e) {}
+try { const v = localStorage.getItem("bwmb.sport"); if (["football", "nba", "ncaam", "ncaaw", "nhl", "mlb"].includes(v)) sport = v; } catch (e) {}
 const isActive = key => key === "more" ? sport !== "football" : sport === "football";
 if (sport !== "football") { FEEDS.more.leagues = [sport]; FEEDS.more.label = sport.toUpperCase(); }
 const $ = id => document.getElementById(id);

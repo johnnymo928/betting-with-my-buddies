@@ -12,6 +12,9 @@ const Live = (() => {
         nfl:   { sport: "football",   path: "nfl",              label: "NFL",   board: "nfl/scoreboard" },
         ncaaf: { sport: "football",   path: "college-football", label: "NCAAF", board: "college-football/scoreboard?groups=80&limit=100" },
         nba:   { sport: "basketball", path: "nba",              label: "NBA",   board: "nba/scoreboard" },
+        // college basketball: groups=50 is all of Division I (without it ESPN shows only a handful of featured games)
+        ncaam: { sport: "basketball", path: "mens-college-basketball",   label: "NCAAM", board: "mens-college-basketball/scoreboard?groups=50" },
+        ncaaw: { sport: "basketball", path: "womens-college-basketball", label: "NCAAW", board: "womens-college-basketball/scoreboard?groups=50" },
         nhl:   { sport: "hockey",     path: "nhl",              label: "NHL",   board: "nhl/scoreboard" },
         mlb:   { sport: "baseball",   path: "mlb",              label: "MLB",   board: "mlb/scoreboard" }
     };
@@ -23,7 +26,7 @@ const Live = (() => {
     const boards = (lg, back = 1, ahead = 2) => {
         if (LEAGUES[lg].sport === "football") return [LEAGUES[lg].board];
         const out = [];
-        for (let i = -back; i <= ahead; i++) { const d = new Date(); d.setDate(d.getDate() + i); out.push(`${LEAGUES[lg].board}?dates=${ymd(d)}&limit=100`); }
+        for (let i = -back; i <= ahead; i++) { const d = new Date(); d.setDate(d.getDate() + i); out.push(`${LEAGUES[lg].board}${LEAGUES[lg].board.includes("?") ? "&" : "?"}dates=${ymd(d)}&limit=100`); }
         return out;
     };
     const events = async (lg, back, ahead) => {

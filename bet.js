@@ -51,6 +51,8 @@ function legRow() {
                     <option value="nfl">NFL</option>
                     <option value="ncaaf">College Football</option>
                     <option value="nba">NBA Basketball</option>
+                    <option value="ncaam">College Basketball (Men's)</option>
+                    <option value="ncaaw">College Basketball (Women's)</option>
                     <option value="nhl">NHL Hockey</option>
                     <option value="mlb">MLB Baseball</option>
                 </select>
@@ -159,7 +161,8 @@ function legRow() {
 
     async function refreshLines() {
         const my = ++token, kind = q(".f-kind").value;
-        if (!Odds.enabled || !st.game || kind === "teamtotal") { panel.hidden = true; return; }   // no sportsbook feed for team totals
+        // the sportsbook feed covers NFL and college football only, and has no team totals
+        if (!Odds.enabled || !st.game || kind === "teamtotal" || !["nfl", "ncaaf"].includes(q(".f-league").value)) { panel.hidden = true; return; }
         panel.hidden = false;
         if (isLive(st.game)) return showMsg("Live game: the saved lines are from before kickoff. Enter the line and odds from your sportsbook app.");
         const league = q(".f-league").value;
