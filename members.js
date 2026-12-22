@@ -32,6 +32,8 @@ onAuthStateChanged(auth, async u => {
     $("gname").textContent = group.name;
     ["req-panel", "mem-panel", "invite-panel"].forEach(id => $(id).hidden = false);
     $("owner-panel").hidden = myRole !== "owner";
+    $("join-panel").hidden = false;
+    $("g-autojoin").checked = group.autoJoin === true;
     $("sports-panel").hidden = false;                         // owners and admins (this page is already limited to them)
     $("g-name").value = group.name;
     $("g-global").checked = !!group.allowGlobal;
@@ -159,4 +161,10 @@ $("del-form").onsubmit = async e => {
         await updateDoc(doc(db, "groups", gid), { status: "deleted", deletedBy: "owner", deletedAt: serverTimestamp() });
         location.href = "index.html";
     } catch { fail("owner-error", "Couldn't delete the group."); }
+};
+
+$("g-autojoin").onchange = async e => {
+    const on = e.target.checked;
+    try { await updateDoc(doc(db, "groups", gid), { autoJoin: on }); group.autoJoin = on; fail("join-msg", on ? "On: people who scan the QR code join right away." : "Off: scanning sends a request you approve."); }
+    catch { e.target.checked = !on; fail("join-msg", "Couldn't change that."); }
 };

@@ -96,7 +96,8 @@ service cloud.firestore {
               // normal settings while active
               (resource.data.status == 'active'
                 && request.resource.data.status == 'active'
-                && only(['name', 'allowGlobal', 'inviteCode', 'sports'])
+                && only(['name', 'allowGlobal', 'inviteCode', 'sports', 'autoJoin'])
+                && (!('autoJoin' in request.resource.data) || request.resource.data.autoJoin is bool)
                 // a group plays one or more sports; college and pro are separate choices
                 && (!('sports' in request.resource.data)
                     || (request.resource.data.sports is list && request.resource.data.sports.size() >= 1
@@ -114,7 +115,8 @@ service cloud.firestore {
                   && request.resource.data.deletedBy == null)
             ))
         // Admins may reset the invite code and choose the group's sports (nothing else).
-        || (adminOfActive(gid) && only(['inviteCode', 'sports'])
+        || (adminOfActive(gid) && only(['inviteCode', 'sports', 'autoJoin'])
+            && (!('autoJoin' in request.resource.data) || request.resource.data.autoJoin is bool)
             && (!('sports' in request.resource.data)
                 || (request.resource.data.sports is list && request.resource.data.sports.size() >= 1
                     && request.resource.data.sports.hasOnly(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl', 'mlb', 'soccer']))))
@@ -132,12 +134,19 @@ service cloud.firestore {
             && !exists(groupPath(gid))
             && request.resource.data.role == 'owner'
             && getAfter(groupPath(gid)).data.ownerUid == uid())
+          // Someone scanning the group's QR code joins by themselves, but only if the group switched that on (autoJoin)
+          // and they hold the current invite code.
+          || (uid() == m
+              && groupActive(gid)
+              && get(groupPath(gid)).data.get('autoJoin', false) == true
+              && request.resource.data.role == 'member'
+              && request.resource.data.joinCode == get(groupPath(gid)).data.inviteCode)
           // Admin approves a pending join request.
           || (adminOfActive(gid)
               && request.resource.data.role == 'member'
               && get(/databases/$(database)/documents/groups/$(gid)/requests/$(m)).data.status == 'pending')
         )
-        && request.resource.data.keys().hasOnly(['role', 'profileName', 'joinedAt'])
+        && request.resource.data.keys().hasOnly(['role', 'profileName', 'joinedAt', 'joinCode'])
         && request.resource.data.profileName is string
         && request.resource.data.profileName.size() > 0
         && request.resource.data.profileName.size() <= 40;

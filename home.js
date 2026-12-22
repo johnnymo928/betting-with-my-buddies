@@ -93,7 +93,7 @@ async function ensureUserDoc(u) {
 onAuthStateChanged(auth, async u => {
     user = u;
     if (unsubGroups) { unsubGroups(); unsubGroups = null; }
-    memberships = new Map();
+    memberships = new Map(); qrTried = false;
     const signedIn = !!u;
     show("auth-panel", !signedIn);
     show("about-panel", !signedIn);
@@ -101,7 +101,7 @@ onAuthStateChanged(auth, async u => {
     show("create-panel", signedIn);
     show("global-panel", signedIn);
     show("acct", signedIn);
-    if (!signedIn) { setMode("signup"); return; }
+    if (!signedIn) { setMode("signup"); showQrBanner(); return; }
     try {
         const prof = await ensureUserDoc(u);
         userName = prof.displayName;
@@ -112,6 +112,7 @@ onAuthStateChanged(auth, async u => {
         memberships = new Map(snap.docs.map(d => [d.id, d.data()]));
         drawGroups();
         checkPending();
+        if (!qrTried) { qrTried = true; joinFromQr(); }              // once we know which groups you are already in
     }, () => { $("group-list").innerHTML = '<p class="form-error">Couldn\'t load your groups.</p>'; });
     restoreDeletedGroups();
     loadLeaderboard();
@@ -295,4 +296,45 @@ if (usingEmulator) document.title += " (emulator)";
     if (j) { try { sessionStorage.setItem("bwmb.join", j); } catch (e) {} }
     let saved = null; try { saved = sessionStorage.getItem("bwmb.join"); } catch (e) {}
     if (saved && $("join-code")) $("join-code").value = saved.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+}
+
+/* ---------- scanned the group's QR code ----------
+   Signed out: the sign-up form shows first. Signed in: the invite code from the QR is used right away. If the group lets QR scans in
+   automatically you are added and taken to Place Bet in that group; otherwise a join request is sent for an admin to approve. */
+function qrCode() { try { return sessionStorage.getItem("bwmb.join") || ""; } catch (e) { return ""; } }
+function showQrBanner() {
+    if (!qrCode() || $("qr-banner")) return;
+    const b = document.createElement("p");
+    b.id = "qr-banner"; b.className = "hint"; b.style.cssText = "font-weight:700;color:var(--gold)";
+    b.textContent = "You're joining a group. Create your profile and you'll be added.";
+    $("auth-panel").querySelector(".panel-head")?.after(b);
+}
+let qrBusy = false, qrTried = false;
+async function joinFromQr() {
+    const code = qrCode().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!code || qrBusy || !user) return;
+    qrBusy = true;
+    const note = $("pending-note");
+    try {
+        const c = await getDoc(doc(db, "inviteCodes", code));
+        if (!c.exists()) { note.textContent = "That QR code is out of date. Ask for a new one."; sessionStorage.removeItem("bwmb.join"); return; }
+        const gid = c.data().gid;
+        if (memberships.has(gid)) { sessionStorage.removeItem("bwmb.join"); location.href = "bet.html?g=" + encodeURIComponent(gid); return; }
+        try {                                                   // join straight away, if the group allows it
+            await setDoc(doc(db, "groups", gid, "members", user.uid), { role: "member", profileName: userName, joinedAt: serverTimestamp(), joinCode: code });
+            const g = await getDoc(doc(db, "groups", gid));
+            await setDoc(doc(db, "users", user.uid, "memberships", gid), { role: "member", groupName: g.data()?.name || "Group", joinedAt: serverTimestamp() });
+            sessionStorage.removeItem("bwmb.join");
+            location.href = "bet.html?g=" + encodeURIComponent(gid);
+            return;
+        } catch (e) { /* not allowed to join directly: ask instead */ }
+        await setDoc(doc(db, "groups", gid, "requests", user.uid), { displayName: userName, requestedAt: serverTimestamp(), status: "pending" });
+        const p = getPending().filter(x => x.gid !== gid); p.push({ gid, code }); setPending(p);
+        sessionStorage.removeItem("bwmb.join");
+        $("join-code").value = "";
+        checkPending();
+        note.textContent = "Request sent. An admin will approve you shortly, then you can place bets.";
+    } catch (e) {
+        note.textContent = "Couldn't finish joining. Enter the invite code below instead.";
+    } finally { qrBusy = false; }
 }

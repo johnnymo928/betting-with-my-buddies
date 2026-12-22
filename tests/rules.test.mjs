@@ -310,3 +310,20 @@ test("bracket: members save their own entry until the lock; others' entries hide
   // only admins write the setup
   await assertFails(setDoc(doc(as("mem"), "groups/g1/settings/bracket"), { lock: past() }));
 });
+
+test("QR auto-join: only when the group allows it, with the current code, as a plain member", async () => {
+  const db = as("newbie9");
+  const row = (o = {}) => ({ role: "member", profileName: "N", joinedAt: Timestamp.now(), joinCode: "ABC", ...o });
+  await assertFails(setDoc(doc(db, "groups/g1/members/newbie9"), row()));                         // group has not switched it on
+  await env.withSecurityRulesDisabled(async (c) => updateDoc(doc(c.firestore(), "groups/g1"), { autoJoin: true }));
+  await assertFails(setDoc(doc(db, "groups/g1/members/newbie9"), row({ joinCode: "WRONG" })));   // wrong code
+  await assertFails(setDoc(doc(db, "groups/g1/members/newbie9"), row({ role: "admin" })));       // never above member
+  await assertFails(setDoc(doc(as("newbie8"), "groups/g1/members/newbie9"), row()));             // only for yourself
+  await assertSucceeds(setDoc(doc(db, "groups/g1/members/newbie9"), row()));
+  await assertSucceeds(getDoc(doc(db, "groups/g1")));                                              // now a member, can read the group
+  // admins and the owner flip the switch; members cannot
+  await assertSucceeds(updateDoc(doc(as("adm"), "groups/g1"), { autoJoin: false }));
+  await assertSucceeds(updateDoc(doc(as("own"), "groups/g1"), { autoJoin: true }));
+  await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { autoJoin: false }));
+  await assertFails(updateDoc(doc(as("own"), "groups/g1"), { autoJoin: "yes" }));
+});

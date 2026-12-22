@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="viewport-fit.js?v=20261222zb"></script>
+    <script src="viewport-fit.js?v=20261222zc"></script>
     <title>Members - Bettin with Buddies</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261222zb">
+    <link rel="stylesheet" href="style.css?v=20261222zc">
 </head>
 <body>
 <header class="topbar">
@@ -42,6 +42,13 @@
             <button class="btn ghost" id="reset-code" type="button">Make a new code</button>
         </div>
         <p class="hint" id="invite-note" role="status"></p>
+    </section>
+
+    <section class="panel" id="join-panel" hidden>
+        <div class="panel-head"><h2><span class="tag tag-gold">JOIN</span> Joining by QR code</h2></div>
+        <label class="check"><input type="checkbox" id="g-autojoin"> Let people who scan the group's QR code join right away (no approval needed)</label>
+        <p class="hint">When this is on, anyone who scans the QR code on the Scores page, creates a profile and is added to the group automatically. Turn it off to approve each person yourself. If you reset the invite code, old QR codes stop working.</p>
+        <p class="form-error" id="join-msg" role="status"></p>
     </section>
 
     <section class="panel" id="sports-panel" hidden>
@@ -78,7 +85,7 @@
     </section>
 </main>
 
-<script src="firebase-config.js?v=20261222zb"></script>
-<script type="module" src="members.js?v=20261222zb"></script>
+<script src="firebase-config.js?v=20261222zc"></script>
+<script type="module" src="members.js?v=20261222zc"></script>
 </body>
 </html>
