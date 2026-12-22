@@ -481,6 +481,14 @@ function legRow() {
 
     renderFields();
     row.ready = loadGames();
+    // "+ Bet" on a score card: switch this leg to that league and pick that game
+    row.selectEvent = async (league, eventId) => {
+        if (![...q(".f-league").options].some(o => o.value === league)) return;
+        await row.ready;
+        if (q(".f-league").value !== league) { q(".f-league").value = league; syncKinds(); await loadGames(); }
+        const i = st.games.findIndex(g => String(g.id) === String(eventId) && !locked(g));
+        if (i >= 0) { q(".f-game").value = String(i); pickGame(); }
+    };
     return row;
 }
 
@@ -725,3 +733,7 @@ async function liveTick() {
 setInterval(liveTick, 45000);
 
 fillBooks(); renderProfiles(); syncLegs(); renderBets(); liveTick();
+{   // arriving from a score card's "+ Bet"
+    const p = new URLSearchParams(location.search), lg = p.get("league"), ev = p.get("event");
+    if (lg && ev) { const first = $("legs").children[0]; if (first?.selectEvent) first.selectEvent(lg, ev).catch(e => console.error(e)); }
+}

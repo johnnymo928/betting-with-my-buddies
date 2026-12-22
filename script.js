@@ -73,6 +73,7 @@ function parseEvent(event, lg) {
 
     return {
         lg: lg || "",
+        eid: String(event.id || ""),                // lets "+ Bet" open the bet form on this game
         start: event.date || "",
         away: team(away),
         home: team(home),
@@ -109,6 +110,7 @@ function gameCard(g) {
             <span>${esc(g.detail)}</span>
             ${g.spread ? `<span class="chip"><b>${g.lineLabel || "LINE"}</b>${esc(g.spread)}</span>` : ""}
             ${g.total ? `<span class="chip"><b>O/U</b>${esc(g.total)}</span>` : ""}
+            ${g.phase !== "post" && g.eid && g.lg ? `<a class="btn primary sm add-bet" href="bet.html?g=${encodeURIComponent(Store.group().id)}&league=${encodeURIComponent(g.lg.toLowerCase())}&event=${encodeURIComponent(g.eid)}">+ Add to My Card</a>` : ""}
         </div>
     </article>`;
 }

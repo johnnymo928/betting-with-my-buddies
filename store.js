@@ -20,6 +20,7 @@ const Store = (() => {
 
     /* ---------- state ---------- */
     let F = null;                                   // firebase modules once loaded
+    let myGroupList = [];
     let uidNow = null, gid = null, gdoc = null, role = null, userDoc = null;
     const COLL = ["members", "bets", "comments", "poolPicks", "flags", "squares", "squareClaims", "settings"];
     const raw = {}, ovl = {};                       // raw: last server snapshot; ovl: our writes not yet confirmed
@@ -525,6 +526,13 @@ const Store = (() => {
         const u = await F.getDoc(F.doc(F.db, "users", uidNow)).catch(() => null);
         userDoc = u && u.exists() ? u.data() : null;
 
+        // the groups you belong to (for the group switcher in the menu)
+        F.onSnapshot(F.collection(F.db, "users", uidNow, "memberships"), snap => {
+            myGroupList = snap.docs.map(d => ({ id: d.id, name: d.data().groupName || d.id, role: d.data().role }))
+                .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+            changed();
+        }, () => {});
+
         const want = new Set(["group", ...COLL]);
         const got = () => { if (want.size === 0 && !ready.done) { ready.done = true; resolveReady(); setStatus("synced"); } };
         const fail = (c, e) => { console.error("listen", c, e); lastError = c + ": " + (e?.code || e?.message || "error"); if (e?.code === "permission-denied" && c === "group") return goHome("That group isn't available."); setStatus("error"); };
@@ -571,7 +579,7 @@ const Store = (() => {
 
     return {
         ready, sync: { enabled: true, status: () => syncStatus, lastError: () => lastError, pending: () => pendingN, onStatus: f => statusListeners.push(f), pull: async () => {} },
-        COLORS, esc, uid, me, group, SPORTS, sports, view: viewSport, setView, allowsLeague, betSports, isAdmin, isOwner, canGrade, signOut,
+        COLORS, esc, uid, me, group, myGroups: () => myGroupList.slice(), SPORTS, sports, view: viewSport, setView, allowsLeague, betSports, isAdmin, isOwner, canGrade, signOut,
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,

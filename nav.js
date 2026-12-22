@@ -49,6 +49,19 @@
         sw.querySelector("select").onchange = e => Store.setView(e.target.value);
         switcher = sw;                                          // placed in the header's right-hand group below
     }
+    // group switcher: only for people in more than one group
+    const gsw = document.createElement("label");
+    gsw.className = "sport-switch group-switch";
+    const drawGroups = () => {
+        const gs = Store.myGroups(), here = Store.group().id;
+        gsw.hidden = gs.length < 2;
+        if (gsw.hidden || gsw.dataset.sig === JSON.stringify([here, gs.map(x => x.id + x.name)])) return;
+        gsw.dataset.sig = JSON.stringify([here, gs.map(x => x.id + x.name)]);
+        gsw.innerHTML = `Group <select aria-label="Switch group">${gs.map(x => `<option value="${Store.esc(x.id)}" ${x.id === here ? "selected" : ""}>${Store.esc(x.name)}</option>`).join("")}</select>`;
+        gsw.querySelector("select").onchange = e => { location.href = (links.some(l => l[0] === cur && l[2]) ? cur : "dashboard.html") + "?g=" + encodeURIComponent(e.target.value); };
+    };
+    drawGroups();
+    window.addEventListener("storage", drawGroups);
     window.addEventListener("storage", draw);          // fires when the data changes
     window.addEventListener("bwmb:view", draw);        // Pool and Flags only show in the NFL view
     const bar = document.querySelector(".topbar");
@@ -66,6 +79,7 @@
     document.body.appendChild(side);
     document.body.classList.add("has-side");
     if (switcher) right.prepend(switcher);
+    right.prepend(gsw);
 })();
 
 /* Which group you are in, who you are, and a way out */
