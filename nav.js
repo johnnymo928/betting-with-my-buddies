@@ -10,6 +10,7 @@
         ["squares.html", "Squares", true],
         ["flags.html", "Flags", true],
         ["bracket.html", "Bracket", true],
+        ["betting101.html", "Betting 101", true],
         ["feedback.html", "Feedback", true],
         ["admin.html", "Admin", true]
     ];
@@ -17,7 +18,8 @@
     // Pool and Flags are NFL games: leaving the NFL view on one of those pages goes back to Scores
     if (["pool.html", "flags.html"].includes(cur) && Store.view() !== "nfl") { location.replace("dashboard.html" + q); return; }
     // Three groups: the site, the mini games, and the group's own tools. Shown as a left sidebar on wide screens and as two compact rows on narrow ones.
-    const GAMES = ["pool.html", "squares.html", "flags.html", "bracket.html"], TOOLS = ["feedback.html", "admin.html"];
+    const TOOLS_EXTRA = "betting101.html";
+    const GAMES = ["pool.html", "squares.html", "flags.html", "bracket.html"], TOOLS = ["betting101.html", "feedback.html", "admin.html"];
     const nav = document.createElement("nav");
     nav.className = "nav";
     const gnav = document.createElement("nav");
@@ -26,6 +28,8 @@
     const side = document.createElement("aside");
     side.className = "sidenav";
     side.setAttribute("aria-label", "Main menu");
+    const menu = document.createElement("div");          // the link groups (redrawn); the logo and user card around it stay put
+    side.append(menu);
     const draw = () => {
         const shown = links
             .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.view() === "nfl"))
@@ -38,7 +42,7 @@
         nav.innerHTML = site.map(a).join("");
         gnav.innerHTML = `<span class="nav-label">Mini games</span>` + games.map(a).join("");
         const sec = (title, cls, items) => items.length ? `<div class="side-sec ${cls}"><div class="side-h">${title}</div>${items.map(a).join("")}</div>` : "";
-        side.innerHTML = sec("Betting", "", site.filter(l => !TOOLS.includes(l[0]))) + sec("Mini games", "games", games) + sec("Group", "", site.filter(l => TOOLS.includes(l[0])));
+        menu.innerHTML = sec("Betting", "", site.filter(l => !TOOLS.includes(l[0]))) + sec("Mini games", "games", games) + sec("Group", "", site.filter(l => TOOLS.includes(l[0])));
     };
     draw();
     let switcher = null;
@@ -47,6 +51,13 @@
         sw.className = "sport-switch";
         sw.innerHTML = `Sport <select aria-label="Choose a sport">${Store.sports().map(s => `<option value="${s}" ${s === Store.view() ? "selected" : ""}>${Store.SPORTS[s].short}</option>`).join("")}</select>`;
         sw.querySelector("select").onchange = e => Store.setView(e.target.value);
+        const pills = document.createElement("span");
+        pills.className = "sport-pills";
+        const drawPills = () => { pills.innerHTML = Store.sports().map(x => `<button type="button" data-s="${x}" class="${x === Store.view() ? "on" : ""}">${Store.SPORTS[x].short}</button>`).join(""); };
+        drawPills();
+        pills.onclick = e => { const b = e.target.closest("button[data-s]"); if (b) Store.setView(b.dataset.s); };
+        window.addEventListener("bwmb:view", drawPills);
+        sw.append(pills);
         switcher = sw;                                          // placed in the header's right-hand group below
     }
     // group switcher: only for people in more than one group
@@ -114,4 +125,30 @@
     };
     show(Store.sync.status());
     Store.sync.onStatus(show);
+})();
+
+/* TV mode: hides the menu and enlarges everything for a wall screen. Escape or the button brings it back. */
+(function () {
+    const right = document.querySelector(".topbar .topright"); if (!right) return;
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn ghost sm tv-btn"; btn.textContent = "TV Mode";
+    const set = on => {
+        document.body.classList.toggle("tv", on);
+        btn.textContent = on ? "Exit TV Mode" : "TV Mode";
+        try { if (on && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); if (!on && document.fullscreenElement) document.exitFullscreen?.(); } catch (e) {}
+    };
+    btn.onclick = () => set(!document.body.classList.contains("tv"));
+    document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("tv")) set(false); });
+    right.append(btn);
+})();
+(function () {
+    const side = document.querySelector(".sidenav"); if (!side) return;
+    const foot = document.createElement("div"); foot.className = "side-user";
+    const draw = () => {
+        const m = Store.me();
+        foot.innerHTML = `<span class="avatar" aria-hidden="true">${Store.esc((m.name || "?").trim().charAt(0).toUpperCase())}</span><span class="who"><b>${Store.esc(m.name)}</b><small>${Store.esc(m.role)}</small></span><a href="#" id="side-signout">Sign out</a>`;
+        foot.querySelector("#side-signout").onclick = e => { e.preventDefault(); Store.signOut(); };
+    };
+    draw(); window.addEventListener("storage", draw);
+    side.append(foot);
 })();

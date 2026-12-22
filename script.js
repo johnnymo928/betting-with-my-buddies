@@ -47,11 +47,28 @@ function applyView() {
     // only one scores panel shows at a time, so it takes the full width instead of leaving an empty column
     for (const k of ["nfl", "ncaaf"]) $(FEEDS[k].container).closest("section").classList.toggle("panel-wide", k === VIEW);
     $("more-tag").textContent = Store.SPORTS[VIEW].short;
+    // on wide screens the scores sit beside the slip instead of above it
+    for (const k of ["nfl", "ncaaf"]) $(FEEDS[k].container).closest("section").classList.toggle("split-col", k === VIEW);
+    $("more-panel").classList.toggle("split-col", isActive("more"));
 }
 applyView();
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* Spread / moneyline / total with prices, when ESPN has them (otherwise the single-line chips show) */
+function linesOf(o) {
+    if (!o) return null;
+    const px = x => (x == null || x === "" ? "" : ` (${x})`);
+    const sp = o.pointSpread, ml = o.moneyline, tt = o.total;
+    const cell = (v, fmt) => v == null ? null : fmt(v);
+    const out = {
+        spread: sp?.away?.close && sp?.home?.close ? [`${sp.away.close.line}${px(sp.away.close.odds)}`, `${sp.home.close.line}${px(sp.home.close.odds)}`] : null,
+        ml: ml?.away?.close?.odds && ml?.home?.close?.odds ? [ml.away.close.odds, ml.home.close.odds] : null,
+        total: tt?.over?.close && tt?.under?.close ? [`O ${String(tt.over.close.line).replace(/^o/i, "")}${px(tt.over.close.odds)}`, `U ${String(tt.under.close.line).replace(/^u/i, "")}${px(tt.under.close.odds)}`] : null
+    };
+    return out.spread || out.ml || out.total ? out : null;
+}
 
 /* ---------- Parse an ESPN event into something renderable ---------- */
 function parseEvent(event, lg) {
@@ -65,6 +82,7 @@ function parseEvent(event, lg) {
 
     const team = c => ({
         name: c.team?.shortDisplayName || c.team?.displayName || "TBD",
+        abbr: c.team?.abbreviation || "",
         logo: c.team?.logo || "",
         score: c.score ?? "",
         rank: c.curatedRank?.current && c.curatedRank.current <= 25 ? c.curatedRank.current : null,
@@ -73,6 +91,7 @@ function parseEvent(event, lg) {
 
     return {
         lg: lg || "",
+        lines: linesOf(odds),
         eid: String(event.id || ""),                // lets "+ Bet" open the bet form on this game
         start: event.date || "",
         away: team(away),
@@ -98,6 +117,13 @@ function teamRow(t, phase, otherScore) {
         <div class="score ${loser ? "loser" : ""}">${showScore ? esc(t.score) : ""}</div>`;
 }
 
+function linesGrid(g) {
+    const L = g.lines; if (!L || g.phase === "post") return "";
+    const col = (title, pair, labels) => pair ? `<div class="ln-col"><span class="ln-h">${title}</span><span class="ln-c"><b>${esc(labels[0])}</b> ${esc(pair[0])}</span><span class="ln-c"><b>${esc(labels[1])}</b> ${esc(pair[1])}</span></div>` : "";
+    const a = g.away.abbr || g.away.name, h = g.home.abbr || g.home.name;
+    return `<div class="ln-grid">${col("Spread", L.spread, [a, h])}${col("Moneyline", L.ml, [a, h])}${col("Total", L.total, ["", ""])}</div>`;
+  }
+
 function gameCard(g) {
     const badge = { pre: "Upcoming", in: "Live", post: "Final" }[g.phase];
     return `
@@ -105,11 +131,11 @@ function gameCard(g) {
         ${g.lg ? `<span class="lg-tag">${esc(g.lg)}</span>` : ""}
         ${teamRow(g.away, g.phase, g.home.score)}
         ${teamRow(g.home, g.phase, g.away.score)}
+        ${linesGrid(g)}
         <div class="meta">
             <span class="badge ${g.phase}">${badge}</span>
             <span>${esc(g.detail)}</span>
-            ${g.spread ? `<span class="chip"><b>${g.lineLabel || "LINE"}</b>${esc(g.spread)}</span>` : ""}
-            ${g.total ? `<span class="chip"><b>O/U</b>${esc(g.total)}</span>` : ""}
+            ${g.lines && g.phase !== "post" ? "" : `${g.spread ? `<span class="chip"><b>${g.lineLabel || "LINE"}</b>${esc(g.spread)}</span>` : ""}${g.total ? `<span class="chip"><b>O/U</b>${esc(g.total)}</span>` : ""}`}
             ${g.phase !== "post" && g.eid && g.lg ? `<a class="btn primary sm add-bet" href="bet.html?g=${encodeURIComponent(Store.group().id)}&league=${encodeURIComponent(g.lg.toLowerCase())}&event=${encodeURIComponent(g.eid)}">+ Add to My Card</a>` : ""}
         </div>
     </article>`;
