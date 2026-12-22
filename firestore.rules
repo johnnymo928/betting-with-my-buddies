@@ -64,7 +64,8 @@ service cloud.firestore {
     // ---------- groups ----------
     match /groups/{gid} {
       // Owners can still read their group while it is soft-deleted (needed for auto-restore).
-      allow read: if signedIn() && (isMember(gid) || resource.data.ownerUid == uid() || isSuper());
+      // isSuper() comes first so the superadmin can list every group in one query.
+      allow read: if isSuper() || (signedIn() && (isMember(gid) || resource.data.ownerUid == uid()));
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == uid()

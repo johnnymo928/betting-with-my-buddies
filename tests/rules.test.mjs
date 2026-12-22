@@ -5,7 +5,7 @@ import {
 } from "@firebase/rules-unit-testing";
 import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, collectionGroup,
-  query, where, getDocs, serverTimestamp, Timestamp,
+  query, where, getDocs, collection, serverTimestamp, Timestamp,
 } from "firebase/firestore";
 
 let env;
@@ -245,4 +245,11 @@ test("feedback: members post and read, only admins set the status", async () => 
   await assertFails(updateDoc(doc(as("mem"), "groups/g1/feedback/f1"), { status: "Done" }));
   await assertSucceeds(updateDoc(doc(as("adm"), "groups/g1/feedback/f1"), { status: "Done" }));
   await assertFails(updateDoc(doc(as("adm"), "groups/g1/feedback/f1"), { text: "edited" }));
+});
+
+test("superadmin can list all groups; a normal user cannot", async () => {
+  await env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "groups/g2"), { name: "G2", ownerUid: "x", inviteCode: "Q", status: "active", allowGlobal: false, createdAt: Timestamp.now(), deletedAt: null, deletedBy: null }));
+  const all = await assertSucceeds(getDocs(collection(as("root", { superadmin: true }), "groups")));
+  if (all.size !== 2) throw new Error("expected 2 groups, got " + all.size);
+  await assertFails(getDocs(collection(as("mem"), "groups")));
 });

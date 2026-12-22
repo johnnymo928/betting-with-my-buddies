@@ -107,6 +107,7 @@ onAuthStateChanged(auth, async u => {
         userName = prof.displayName;
     } catch (e) { userName = u.displayName || u.email; }
     $("acct-name").textContent = userName;
+    u.getIdTokenResult().then(t => { $("super-link").hidden = t.claims.superadmin !== true; }).catch(() => {});
     unsubGroups = onSnapshot(collection(db, "users", u.uid, "memberships"), snap => {
         memberships = new Map(snap.docs.map(d => [d.id, d.data()]));
         drawGroups();
