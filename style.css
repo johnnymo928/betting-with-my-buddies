@@ -669,10 +669,18 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
 .whoami a{color:var(--accent,#4da3ff);text-decoration:none;font-weight:600}
 .sport-switch{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .sport-switch select{background:var(--panel);color:var(--text,#e8edf5);border:1px solid var(--line);border-radius:999px;padding:6px 28px 6px 12px;font:inherit;font-size:13px;letter-spacing:0;text-transform:none}
-/* iPad widths: lay the top-right items in a tidy row under the nav instead of a tall column that spills over the page */
-@media (min-width:861px) and (max-width:1200px){
-    .topbar{row-gap:10px}
-    .topbar .topright{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;width:100%;gap:10px 18px}
+/* portrait iPad and phones: no QR code (they are already here) and the status items sit in one wrapped row, so the menu lands in the same place on every page */
+@media (max-width:860px){
+    .topbar.has-qr .qr, .topbar.has-nav .clock{display:none}      /* the clock also gives way, so the Scores page header is no taller than the others */
+    .topbar.has-nav .topright{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 14px}
+}
+/* Same header on every page and sport: logo + status on row one, the menu on its own row below, always left-aligned.
+   (Before, the menu sat between the logo and the clock, so a longer menu, like NFL with Pool and Flags, moved or wrapped.) */
+@media (min-width:861px){
+    .topbar.has-nav{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"brand right" "nav nav";align-items:center;row-gap:10px}
+    .topbar.has-nav .brand{grid-area:brand}
+    .topbar.has-nav .topright{grid-area:right;justify-self:end;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px 18px;min-width:0;max-width:100%}
+    .topbar.has-nav .nav{grid-area:nav;justify-self:start}
     .topbar.has-qr{padding-right:196px}
 }
 
@@ -772,3 +780,6 @@ input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--te
     border-radius:12px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .notice a{color:var(--gold);font-weight:700}
 .notice button{background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline}
+
+/* keep the tagline on one line so the logo block is the same height on every page (the menu below it then lines up) */
+.brand .tagline{white-space:nowrap}

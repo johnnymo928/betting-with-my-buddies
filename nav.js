@@ -13,6 +13,8 @@
         ["admin.html", "Admin", true]
     ];
     const cur = location.pathname.split("/").pop() || "index.html";
+    // Pool and Flags are NFL games: leaving the NFL view on one of those pages goes back to Scores
+    if (["pool.html", "flags.html"].includes(cur) && Store.view() !== "nfl") { location.replace("dashboard.html" + q); return; }
     const nav = document.createElement("nav");
     nav.className = "nav";
     const draw = () => {
@@ -24,18 +26,24 @@
                 `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`).join("");
     };
     draw();
+    let switcher = null;
     if (Store.sports().length > 1) {                       // one-sport groups have nothing to switch
         const sw = document.createElement("label");
         sw.className = "sport-switch";
         sw.innerHTML = `Sport <select aria-label="Choose a sport">${Store.sports().map(s => `<option value="${s}" ${s === Store.view() ? "selected" : ""}>${Store.SPORTS[s].short}</option>`).join("")}</select>`;
         sw.querySelector("select").onchange = e => Store.setView(e.target.value);
-        const stack0 = document.querySelector(".topbar .topright");     // sits with the group line and clock, not in the page
-        if (stack0) stack0.prepend(sw); else nav.after(sw);
+        switcher = sw;                                          // placed in the header's right-hand group below
     }
     window.addEventListener("storage", draw);          // fires when the data changes
     window.addEventListener("bwmb:view", draw);        // Pool and Flags only show in the NFL view
     const bar = document.querySelector(".topbar");
-    bar.insertBefore(nav, bar.querySelector(".topright") || document.getElementById("clock"));
+    // Every page gets the same header: logo and status (".topright") on the first row, the menu on its own row underneath.
+    // Without this the menu's position depended on how many links showed (Pool and Flags are NFL-only) and on the page.
+    let right = bar.querySelector(".topright");
+    if (!right) { right = document.createElement("div"); right.className = "topright"; bar.appendChild(right); }
+    bar.classList.add("has-nav");
+    bar.insertBefore(nav, right);
+    if (switcher) right.prepend(switcher);
 })();
 
 /* Which group you are in, who you are, and a way out */
