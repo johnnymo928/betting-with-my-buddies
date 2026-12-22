@@ -179,3 +179,21 @@ function notes(bets, s) {
 $("scope").onchange = render;
 window.addEventListener("storage", () => { Store.reload(); render(); });
 render();
+
+/* Tabs: the long page is split into three groups so there is less scrolling */
+(function () {
+    const GROUPS = [["Overview", ["tiles", "wk-board", "badges", "shame", "recap", "board"]], ["Parlays & form", ["parlay-stats", "form-strip"]], ["Breakdowns", ["types", "books", "killers"]]];
+    const main = document.querySelector("main"), secs = [...main.querySelectorAll(":scope > section")];
+    const groupOf = sec => { const i = GROUPS.findIndex(([, ids]) => ids.some(id => sec.querySelector("#" + id))); return i < 0 ? 0 : i; };
+    const bar = document.createElement("div");
+    bar.className = "ins-tabs";
+    bar.innerHTML = `<div class="seg" role="tablist" aria-label="Insights sections">${GROUPS.map(([n], i) => `<button type="button" role="tab" data-i="${i}">${n}</button>`).join("")}</div>`;
+    main.before(bar);
+    const show = i => {
+        secs.forEach(sec => sec.classList.toggle("tab-off", groupOf(sec) !== i));
+        bar.querySelectorAll("button").forEach(b => { const on = Number(b.dataset.i) === i; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+        try { sessionStorage.setItem("bwmb.insTab", i); } catch (e) {}
+    };
+    bar.onclick = e => { const b = e.target.closest("button[data-i]"); if (b) show(Number(b.dataset.i)); };
+    show(Number((() => { try { return sessionStorage.getItem("bwmb.insTab"); } catch (e) { return 0; } })()) || 0);
+})();

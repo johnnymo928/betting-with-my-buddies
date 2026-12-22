@@ -97,7 +97,8 @@ function render() {
         $("sq-title").textContent = "No board yet";
         $("sq-info").textContent = "";
         $("sq-rules").textContent = "";
-        $("sq-grid-wrap").innerHTML = `<div class="empty">No squares board has been set up. An admin creates one on the Admin page.</div>`;
+        $("sq-grid-wrap").innerHTML = `<div class="empty">No squares board has been set up. ${Store.isAdmin() ? "" : "An admin creates one on the Admin page."}</div>`;
+        if (Store.isAdmin()) $("sq-grid-wrap").querySelector(".empty").append(createLink(true));
         return;
     }
     const S = sizeOf(b), total = S * S, idx = [...Array(S).keys()];
@@ -160,3 +161,14 @@ async function refresh() { await Store.autoDrawSquares(); render(); await loadAl
 window.addEventListener("storage", render);          // a sync pull brought new claims
 refresh();
 setInterval(() => { Store.autoDrawSquares().then(render); if (!document.hidden) loadAll().then(render); }, 60000);
+
+/* admins can start a board from here: the form lives on the Admin page */
+function createLink(big) {
+    const a = document.createElement("a");
+    a.className = "btn primary" + (big ? "" : " sm");
+    a.href = "admin.html?g=" + encodeURIComponent(Store.group().id) + "#sq-form";
+    a.textContent = "+ Create a board";
+    if (big) a.style.cssText = "display:inline-block;margin-top:12px";
+    return a;
+}
+{ const slot = document.querySelector(".pool-controls"); if (slot && Store.isAdmin()) slot.append(createLink(false)); }

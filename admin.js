@@ -256,3 +256,6 @@ window.addEventListener("storage", () => {
     else if (!Store.isAdmin() && !$("tools").hidden) showGate();
 });
 
+
+// arriving from "+ Create a board" on the Squares page: scroll to the form once the tools are showing
+if (location.hash) setTimeout(() => { const t = document.querySelector(location.hash); if (t) t.scrollIntoView({ block: "start" }); }, 900);
