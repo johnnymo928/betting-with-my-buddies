@@ -809,7 +809,8 @@ input[type=email]{background:#0d1421;border:1px solid var(--line);color:var(--te
 @media (max-width:860px){ .navwrap{width:100%} .navwrap .nav{width:100%} }
 @media (min-width:1001px){
     body.has-side{padding-left:228px}
-    .sidenav{display:block;position:fixed;left:0;top:0;bottom:0;width:228px;box-sizing:border-box;padding:18px 12px;background:#0e1527;border-right:1px solid var(--line);overflow-y:auto;z-index:50}
+    .sidenav{display:block;position:fixed;left:0;top:0;bottom:0;width:228px;box-sizing:border-box;padding:18px 12px;background:#0e1527;border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;z-index:50}
+    .sidenav::-webkit-scrollbar{display:none}
     .sidenav .brand{margin:0 0 6px;justify-content:flex-start}
     .sidenav .brand .logo-mark{height:60px}
     .sidenav .brand > div{margin-left:-30px}
