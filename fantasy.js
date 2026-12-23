@@ -58,6 +58,7 @@ const ownerName = (d, r) => userOf(d.users, r.owner_id)?.display_name || "";
 const avatar = (d, r) => { const a = userOf(d.users, r.owner_id)?.avatar; return a ? `<img class="fx-av" src="https://sleepercdn.com/avatars/thumbs/${esc(a)}" alt="" width="28" height="28" loading="lazy">` : `<span class="fx-av ph"></span>`; };
 
 function draw() {
+    if (!Store.fantasyEnabled()) { location.replace("dashboard.html?g=" + encodeURIComponent(Store.group().id)); return; }      // switched off by an owner or admin
     const L = leagues(), admin = Store.isAdmin();
     if (!L.some(x => x.id === cur)) cur = L[0]?.id || "";
     $("fx-tabs").hidden = L.length < 2;

@@ -159,18 +159,11 @@ $("sq-grid-wrap").onclick = e => {
 
 const loadAll = () => Promise.all(Store.squareBoards().map(loadScore));
 async function refresh() { await Store.autoDrawSquares(); render(); await loadAll(); render(); }
-// your own symbol: shown on every square you claim, on every board
-const SYMBOLS = ["\u{1F525}", "\u{1F410}", "\u{1F451}", "\u{1F4B0}", "\u{1F340}", "\u{1F3AF}", "\u{1F985}", "\u{1F43B}", "\u{1F42F}", "\u2B50", "\u{1F480}", "\u{1F3C8}"];
+// your symbol comes from your Profile page
 function drawSymbol() {
     const mine = Store.profile(Store.me().uid)?.symbol || "";
-    if (document.activeElement !== $("sq-sym")) $("sq-sym").value = mine;
-    $("sq-picks").innerHTML = SYMBOLS.map(s => `<button type="button" class="sq-pick ${s === mine ? "on" : ""}" data-s="${s}" aria-label="Use ${s}">${s}</button>`).join("") +
-        (mine ? `<button type="button" class="sq-pick clr" data-s="" aria-label="Clear symbol">Clear</button>` : "");
+    $("sq-symnote").innerHTML = mine ? `Your symbol: <b>${esc(mine)}</b> <a href="profile.html?g=${encodeURIComponent(Store.group().id)}">change</a>` : `<a href="profile.html?g=${encodeURIComponent(Store.group().id)}">Pick a symbol</a> to mark your squares`;
 }
-function saveSymbol(v) { try { Store.setSymbol(v); } catch (e) { $("sq-error").textContent = e.message; } render(); }
-$("sq-picks").onclick = e => { const b = e.target.closest("button[data-s]"); if (b) saveSymbol(b.dataset.s); };
-$("sq-sym").onchange = () => saveSymbol($("sq-sym").value);
-$("sq-sym").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); saveSymbol($("sq-sym").value); } };
 
 window.addEventListener("storage", render);          // a sync pull brought new claims
 refresh();

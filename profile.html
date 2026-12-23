@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="viewport-fit.js?v=20261223h"></script>
+    <title>Profile &middot; Bettin with Buddies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261223h">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="index.html" aria-label="Bettin with Buddies: home">
+        <img class="logo-full" src="logo-new.png" alt="Bettin with Buddies" width="480" height="477">
+    </a>
+</header>
+
+<main class="dashboard page-narrow">
+    <section class="panel panel-wide">
+        <div class="panel-head"><h2><span class="tag tag-gold">PROFILE</span> <span id="pf-title">Your profile</span></h2><span class="page-info" id="pf-role"></span></div>
+        <p class="hint">Your profile is for this group. You can use a different name or symbol in each group you're in.</p>
+
+        <form id="pf-name-form" class="pf-block" novalidate>
+            <label>Display name <input id="pf-name" type="text" maxlength="40" autocomplete="off"></label>
+            <button class="btn primary" type="submit">Save name</button>
+        </form>
+
+        <div class="pf-block">
+            <label class="sq-sym">Your symbol <input id="pf-sym" type="text" maxlength="6" placeholder="e.g. 🔥" autocomplete="off" aria-label="Your symbol"></label>
+            <span class="sq-picks" id="pf-picks" role="group" aria-label="Pick a symbol"></span>
+        </div>
+        <p class="hint">Your symbol marks the squares you claim on Squares boards. Pick an emoji or type up to 3 characters. Leave it empty to show the first letters of your name.</p>
+        <div class="pf-preview" aria-live="polite"><span>On a board:</span> <span class="sq-cell taken pf-cell" id="pf-cell"></span></div>
+        <div class="form-error" id="pf-error" role="alert"></div>
+        <div class="muted" id="pf-saved"></div>
+    </section>
+</main>
+
+<script src="config.js?v=20261223h"></script>
+<script src="firebase-config.js?v=20261223h"></script>
+<script src="store.js?v=20261223h"></script>
+<script src="boot.js?v=20261223h" data-scripts="nav.js,profile.js"></script>
+</body>
+</html>

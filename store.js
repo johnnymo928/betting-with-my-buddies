@@ -416,10 +416,10 @@ const Store = (() => {
     /* ---------- Fantasy leagues (Sleeper) ----------
        settings/fantasy = { leagues: [{ id, name }] }. The leagues live in Sleeper; we only keep their IDs. */
     const fantasyLeagues = () => (build().settings.fantasy?.leagues || []).filter(l => l && l.id).map(l => ({ id: String(l.id), name: String(l.name || "Fantasy league") }));
-    const fantasyEnabled = () => isAdmin() || fantasyLeagues().length > 0;
+    const fantasyEnabled = () => build().settings.fantasy?.enabled === true;       // off until an owner or admin turns it on
     function saveFantasyLeagues(list) {
         if (!isAdmin()) throw new Error("Only admins can change the fantasy leagues.");
-        const d = { leagues: list.map(l => ({ id: String(l.id), name: String(l.name).slice(0, 60) })) };
+        const d = { enabled: fantasyEnabled(), leagues: list.map(l => ({ id: String(l.id), name: String(l.name).slice(0, 60) })) };
         run([["settings", "fantasy", d]], () => F.setDoc(ref("settings", "fantasy"), d));
     }
 

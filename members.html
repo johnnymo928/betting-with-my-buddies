@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="viewport-fit.js?v=20261223g"></script>
+    <script src="viewport-fit.js?v=20261223h"></script>
     <title>Members - Bettin with Buddies</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261223g">
+    <link rel="stylesheet" href="style.css?v=20261223h">
 </head>
 <body>
 <header class="topbar">
@@ -51,6 +51,13 @@
         <p class="form-error" id="join-msg" role="status"></p>
     </section>
 
+    <section class="panel" id="features-panel" hidden>
+        <div class="panel-head"><h2><span class="tag tag-gold">FEATURES</span> Turn on extras</h2></div>
+        <label class="check"><input type="checkbox" id="g-fantasy"> Fantasy: show your group's Sleeper leagues (standings and weekly matchups)</label>
+        <p class="hint">Off by default. When it's on, a Fantasy page shows up in the menu for everyone in the group, and admins can add Sleeper league IDs there. Turning it off hides the page and keeps the leagues you added.</p>
+        <p class="form-error" id="features-msg" role="status"></p>
+    </section>
+
     <section class="panel" id="sports-panel" hidden>
         <div class="panel-head"><h2><span class="tag">SPORTS</span> Sports this group plays</h2></div>
         <fieldset class="sport-set" id="g-sports"><legend>Sports</legend>
@@ -85,7 +92,7 @@
     </section>
 </main>
 
-<script src="firebase-config.js?v=20261223g"></script>
-<script type="module" src="members.js?v=20261223g"></script>
+<script src="firebase-config.js?v=20261223h"></script>
+<script type="module" src="members.js?v=20261223h"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 import { auth, db, esc } from "./fb.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
-    doc, getDoc, updateDoc, writeBatch, collection, onSnapshot, serverTimestamp,
+    doc, getDoc, setDoc, updateDoc, writeBatch, collection, onSnapshot, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
@@ -34,6 +34,8 @@ onAuthStateChanged(auth, async u => {
     $("owner-panel").hidden = myRole !== "owner";
     $("join-panel").hidden = false;
     $("g-autojoin").checked = group.autoJoin === true;
+    $("features-panel").hidden = false;
+    try { const f = await getDoc(doc(db, "groups", gid, "settings", "fantasy")); $("g-fantasy").checked = f.exists() && f.data().enabled === true; } catch (e) { /* stays off */ }
     $("sports-panel").hidden = false;                         // owners and admins (this page is already limited to them)
     $("g-name").value = group.name;
     $("g-global").checked = !!group.allowGlobal;
@@ -161,6 +163,15 @@ $("del-form").onsubmit = async e => {
         await updateDoc(doc(db, "groups", gid), { status: "deleted", deletedBy: "owner", deletedAt: serverTimestamp() });
         location.href = "index.html";
     } catch { fail("owner-error", "Couldn't delete the group."); }
+};
+
+$("g-fantasy").onchange = async e => {
+    const on = e.target.checked;
+    try {
+        const ref = doc(db, "groups", gid, "settings", "fantasy"), cur = await getDoc(ref);
+        await setDoc(ref, { leagues: cur.exists() ? (cur.data().leagues || []) : [], enabled: on });
+        fail("features-msg", on ? "Fantasy is on. Everyone in the group now sees it in the menu." : "Fantasy is off and hidden from the menu.");
+    } catch { e.target.checked = !on; fail("features-msg", "Couldn't change that."); }
 };
 
 $("g-autojoin").onchange = async e => {
