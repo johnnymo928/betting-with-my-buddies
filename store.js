@@ -346,7 +346,7 @@ const Store = (() => {
     let bracketMap = new Map(), bracketUnsub = null, bracketMode = null, bracketTimer = 0;
     const tournament = () => { const t = build().settings.bracket; return t ? { ...t, lock: ms(t.lock), results: t.results || {} } : null; };
     const bracketLocked = () => { const t = tournament(); return !!t && Date.now() >= t.lock; };
-    const bracketEnabled = () => sports().includes("ncaab") || !!build().settings.bracket;
+    const bracketEnabled = () => isAdmin() || sports().includes("ncaab") || !!build().settings.bracket;
     function watchBrackets() {
         if (!ready.done || !F) return;
         const t = tournament(), mode = !t ? "" : (isAdmin() || bracketLocked()) ? "all" : "mine";
