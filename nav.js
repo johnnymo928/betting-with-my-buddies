@@ -1,6 +1,7 @@
 /* Injects the shared nav bar into every group page's .topbar. Runs after Store.ready (see boot.js). */
 (function () {
     const g = Store.group().id, q = "?g=" + encodeURIComponent(g);
+    const ver = ((document.currentScript && document.currentScript.src.match(/[?]v=([^&]+)/)) || [])[1] || "";
     const links = [
         ["index.html", "Groups", false],
         ["feed.html", "Feed", true],
@@ -14,6 +15,7 @@
         ["bracket.html", "Bracket", true],
         ["profile.html", "Profile", true],
         ["betting101.html", "Betting 101", true],
+        ["offers.html", "Sportsbooks", true],
         ["feedback.html", "Feedback", true],
         ["admin.html", "Admin", true]
     ];
@@ -22,7 +24,7 @@
     if (["pool.html"].includes(cur) && Store.view() !== "nfl") { location.replace("dashboard.html" + q); return; }
     // Three groups: the site, the mini games, and the group's own tools. Shown as a left sidebar on wide screens and as two compact rows on narrow ones.
     const TOOLS_EXTRA = "betting101.html";
-    const GAMES = ["pool.html", "squares.html", "flags.html", "bracket.html"], TOOLS = ["profile.html", "betting101.html", "feedback.html", "admin.html"];
+    const GAMES = ["pool.html", "squares.html", "flags.html", "bracket.html"], TOOLS = ["profile.html", "betting101.html", "offers.html", "feedback.html", "admin.html"];
     const nav = document.createElement("nav");
     nav.className = "nav";
     const gnav = document.createElement("nav");
@@ -38,6 +40,7 @@
             .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.view() === "nfl"))
             .filter(([href]) => href !== "bracket.html" || Store.bracketEnabled())      // groups that play college basketball (or an admin set it up)
             .filter(([href]) => href !== "fantasy.html" || Store.fantasyEnabled())      // only when an owner or admin has turned it on (Members page)
+            .filter(([href]) => href !== "offers.html" || (window.activeOffers && window.activeOffers().length))   // only once a partner link is set (offers-config.js)
             .filter(([href]) => href !== "admin.html" || Store.isAdmin());         // admins and the owner only
         const a = ([href, label, inGroup]) =>
             `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`;
@@ -48,6 +51,7 @@
         menu.innerHTML = sec("Betting", "", site.filter(l => !TOOLS.includes(l[0]))) + sec("Mini games", "games", games) + sec("Group", "", site.filter(l => TOOLS.includes(l[0])));
     };
     draw();
+    if (!window.activeOffers) { const o = document.createElement("script"); o.src = "offers-config.js" + (ver ? "?v=" + ver : ""); o.onload = draw; document.head.appendChild(o); }   // sportsbook partners decide whether the Sportsbooks link shows
     let switcher = null;
     if (Store.sports().length > 1) {                       // one-sport groups have nothing to switch
         const sw = document.createElement("label");
@@ -91,6 +95,7 @@
     const brand = bar.querySelector(".brand");
     if (brand) { const b = brand.cloneNode(true); b.removeAttribute("id"); side.prepend(b); }
     document.body.appendChild(side);
+    if (!document.querySelector("footer.fine")) { const lf = document.createElement("footer"); lf.className = "fine"; lf.innerHTML = `<div class="wrap legal-links"><a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="responsible.html">Responsible gambling</a> &middot; 21+ &middot; 1-800-GAMBLER</div>`; document.body.appendChild(lf); }
     document.body.classList.add("has-side");
     if (switcher) right.prepend(switcher);
     right.prepend(gsw);

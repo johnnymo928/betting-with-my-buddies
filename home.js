@@ -35,6 +35,7 @@ function setMode(m) {
         b.setAttribute("aria-selected", on);
     });
     show("name-field", m === "signup");
+    show("age-field", m === "signup");
     $("auth-title").textContent = m === "signup" ? "Create your account" : "Welcome back";
     $("auth-submit").textContent = m === "signup" ? "Create account" : "Log in";
     $("auth-pass").autocomplete = m === "signup" ? "new-password" : "current-password";
@@ -54,6 +55,7 @@ $("auth-form").addEventListener("submit", async ev => {
     err.textContent = "";
     if (!email || !pass) { err.textContent = "Enter your email and password."; return; }
     if (mode === "signup" && !name) { err.textContent = "Pick a display name."; return; }
+    if (mode === "signup" && !$("auth-age").checked) { err.textContent = "Confirm you are 21 or older and agree to the terms."; return; }
     busy = true; $("auth-submit").disabled = true;
     try {
         if (mode === "signup") {

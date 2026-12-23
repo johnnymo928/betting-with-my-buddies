@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0b0f17">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <script src="pwa.js?v=20261223k" defer></script>
+    <script src="viewport-fit.js?v=20261223k"></script>
+    <title>Sportsbooks &middot; Bettin with Buddies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261223k">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="index.html" aria-label="Bettin with Buddies: home"><img class="logo-full" src="logo-new.png" alt="Bettin with Buddies" width="480" height="477"></a>
+</header>
+
+<main class="dashboard page-narrow wide">
+    <section class="panel panel-wide">
+        <div class="panel-head"><h2><span class="tag tag-gold">AD</span> Sportsbooks</h2><span class="page-info">21+ only</span></div>
+        <p class="hint"><b>Advertising disclosure:</b> these are affiliate links. We may be paid if you sign up through them, at no cost to you. We don't run these sportsbooks and don't take bets ourselves.</p>
+        <div id="of-gate" hidden>
+            <p>You must be <b>21 or older</b> and in a state where online sports betting is legal to continue.</p>
+            <div class="row-btns"><button class="btn primary" id="of-yes" type="button">I'm 21 or older</button> <a class="btn ghost" href="dashboard.html" id="of-no">Go back</a></div>
+        </div>
+        <div id="of-list" hidden></div>
+        <p class="hint">Offers, eligibility and terms are set by each sportsbook and vary by state; new-customer terms apply. Only use sportsbooks that are licensed where you live.</p>
+        <p class="hint"><b>Gambling problem? Call or text 1-800-GAMBLER.</b> <a href="responsible.html">Play responsibly</a>.</p>
+    </section>
+</main>
+<footer class="fine"><div class="wrap legal-links"><a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="responsible.html">Responsible gambling</a></div></footer>
+
+<script src="config.js?v=20261223k"></script>
+<script src="firebase-config.js?v=20261223k"></script>
+<script src="store.js?v=20261223k"></script>
+<script src="boot.js?v=20261223k" data-scripts="offers-config.js,nav.js,offers.js"></script>
+</body>
+</html>

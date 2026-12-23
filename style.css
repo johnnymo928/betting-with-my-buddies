@@ -995,3 +995,12 @@ body.tv .topbar.has-qr{padding-right:300px;min-height:190px}
 .fl-config label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .fl-config .hint{flex-basis:100%;margin:0}
 tr.fl-picked td{background:rgba(16,185,129,.12)}
+/* legal pages, sportsbook partners */
+.legal ul{margin:8px 0 0;padding-left:20px;line-height:1.6}
+.legal p{line-height:1.6}
+.legal-links a{color:inherit;text-decoration:underline}
+.of-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line,rgba(255,255,255,.1))}
+.of-card:first-child{border-top:0}
+footer.fine{padding:30px 16px 50px;text-align:center;color:var(--muted);font-size:13px}
+footer.fine .legal-links{margin-top:8px}
+.hint a,.legal a,footer.fine a{color:var(--accent)}
