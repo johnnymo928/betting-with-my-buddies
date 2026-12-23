@@ -356,7 +356,7 @@ const Store = (() => {
        The superadmin builds each tournament once in the top-level tournaments collection. A group's admins "pull" a published one
        (groups/{g}/pulls/{t}); everyone then picks in groups/{g}/pulls/{t}/entries/{uid}: { authorUid, picks, tiebreak, updatedAt }.
        Teams, lock time and official results always come from the one shared tournament doc. Members see only their own entry until the lock. */
-    let tMap = new Map(), bracketTimer = 0;
+    let tMap = new Map(), bracketTimer = 0, tLoaded = false;
     const entryMaps = new Map(), entryUnsubs = new Map(), entryModes = new Map();
     const tdoc = (id, d) => d ? { id, kind: d.kind, name: d.name, year: d.year, regions: d.regions || [], lock: ms(d.lock), results: d.results || {}, finalScore: d.finalScore ?? null } : null;
     const tournaments = () => [...tMap].map(([id, d]) => tdoc(id, d)).sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.name).localeCompare(b.name));
@@ -365,7 +365,9 @@ const Store = (() => {
     const pulledTournaments = () => pulledIds().map(tournament).filter(Boolean).sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.name).localeCompare(b.name));
     const availableTournaments = () => { const have = new Set(pulledIds()); return tournaments().filter(t => !have.has(t.id)); };
     const bracketLocked = id => { const t = tournament(id); return !!t && Date.now() >= t.lock; };
-    const bracketEnabled = () => isAdmin() || pulledIds().length > 0;
+    // the Bracket page exists only when the group has one, or an admin has a published one to add
+    const bracketEnabled = () => pulledIds().length > 0 || (isAdmin() && availableTournaments().length > 0);
+    const bracketsLoaded = () => tLoaded;
     const entriesPath = id => ["groups", gid, "pulls", id, "entries"];
     function watchBrackets() {
         if (!ready.done || !F) return;
@@ -573,7 +575,7 @@ const Store = (() => {
         }, e => fail("group", e));
 
         F.onSnapshot(F.query(F.collection(F.db, "tournaments"), F.where("published", "==", true)),
-            s => { tMap = new Map(s.docs.map(d => [d.id, d.data()])); changed(); watchBrackets(); }, e => console.error("tournaments", e));
+            s => { tMap = new Map(s.docs.map(d => [d.id, d.data()])); tLoaded = true; changed(); watchBrackets(); }, e => { console.error("tournaments", e); tLoaded = true; changed(); });
 
         COLL.forEach(c => F.onSnapshot(col(c), s => {
             raw[c] = new Map(s.docs.map(d => [d.id, d.data()]));
@@ -615,7 +617,7 @@ const Store = (() => {
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment, posts, addPost, removePost,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
-        tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
+        tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketsLoaded, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
         squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
         bets, removedBets, addBet, setLegStatus, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
         betStatus, betProfit, multiplier, exposure, fmtOdds, money, unitsOf,

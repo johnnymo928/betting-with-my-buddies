@@ -95,6 +95,8 @@ function drawHead() {
         : "Click a team to pick it to win. Click it again to undo. Your picks save automatically, and you can change them until the lock.";
 }
 function drawAll() {
+    // nothing to show and nothing an admin could add: this page isn't available, so go back to Scores
+    if (Store.bracketsLoaded() && !Store.bracketEnabled()) { location.replace("dashboard.html?g=" + encodeURIComponent(Store.group().id)); return; }
     pickCurrent(); drawPicker();
     const t = T(), s = S();
     if (!t || !s) {
