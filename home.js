@@ -102,10 +102,10 @@ onAuthStateChanged(auth, async u => {
     show("global-panel", signedIn);
     show("acct", signedIn);
     if (!signedIn) {
-        // first-time visitors land on the sales page; anyone who has signed in on this device, came by QR code, or chose a button here stays
-        const qs = new URLSearchParams(location.search); let seen = false, joining = false;
-        try { seen = !!localStorage.getItem("bwmb.seen"); joining = !!sessionStorage.getItem("bwmb.join"); } catch (e) {}
-        if (!seen && !joining && !qs.get("join") && !qs.get("go") && !qs.get("emulator")) { location.replace("welcome.html"); return; }
+        // signed-out visitors land on the sales page, unless they came by QR code or chose Log in / Sign up there
+        const qs = new URLSearchParams(location.search); let joining = false;
+        try { joining = !!sessionStorage.getItem("bwmb.join"); } catch (e) {}
+        if (!joining && !qs.get("join") && !qs.get("go") && !qs.get("emulator")) { location.replace("welcome.html"); return; }
         setMode(qs.get("mode") === "login" ? "login" : "signup"); showQrBanner(); return;
     }
     try { localStorage.setItem("bwmb.seen", "1"); } catch (e) {}
