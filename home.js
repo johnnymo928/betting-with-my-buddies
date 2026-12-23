@@ -101,7 +101,14 @@ onAuthStateChanged(auth, async u => {
     show("create-panel", signedIn);
     show("global-panel", signedIn);
     show("acct", signedIn);
-    if (!signedIn) { setMode("signup"); showQrBanner(); return; }
+    if (!signedIn) {
+        // first-time visitors land on the sales page; anyone who has signed in on this device, came by QR code, or chose a button here stays
+        const qs = new URLSearchParams(location.search); let seen = false, joining = false;
+        try { seen = !!localStorage.getItem("bwmb.seen"); joining = !!sessionStorage.getItem("bwmb.join"); } catch (e) {}
+        if (!seen && !joining && !qs.get("join") && !qs.get("go") && !qs.get("emulator")) { location.replace("welcome.html"); return; }
+        setMode(qs.get("mode") === "login" ? "login" : "signup"); showQrBanner(); return;
+    }
+    try { localStorage.setItem("bwmb.seen", "1"); } catch (e) {}
     try {
         const prof = await ensureUserDoc(u);
         userName = prof.displayName;
