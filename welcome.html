@@ -81,6 +81,37 @@
         .heroes b{display:block;color:var(--text);font-size:14px}
         .cmt{font-size:14px;padding:6px 0;color:#d6deea}.cmt b{color:var(--gold)}
 
+        /* phone frames with glow rings, like the promo art */
+        .stage{position:relative;display:grid;place-items:center;padding:34px 0;isolation:isolate}
+        .stage::before{content:"";position:absolute;width:330px;height:330px;border-radius:50%;border:3px solid rgba(16,185,129,.55);box-shadow:0 0 60px rgba(16,185,129,.35),inset 0 0 60px rgba(16,185,129,.15);z-index:-1;transform:translate(-26px,8px)}
+        .stage::after{content:"";position:absolute;width:330px;height:330px;border-radius:50%;border:3px solid rgba(245,185,66,.5);box-shadow:0 0 60px rgba(245,185,66,.3),inset 0 0 60px rgba(245,185,66,.12);z-index:-1;transform:translate(26px,-8px)}
+        .stage .deco{position:absolute;font-size:34px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+        .phone{width:250px;border-radius:40px;padding:10px;background:linear-gradient(160deg,#3a4150,#12161e);box-shadow:0 30px 70px rgba(0,0,0,.65),0 0 0 2px #0a0d13}
+        .phone .scr{border-radius:31px;background:#0c121d;padding:34px 12px 14px;position:relative;min-height:440px;overflow:hidden}
+        .phone .scr::before{content:"";position:absolute;top:10px;left:50%;width:84px;height:22px;border-radius:12px;background:#000;transform:translateX(-50%)}
+        .phone h4{font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;font-size:18px;margin:0 0 8px;letter-spacing:.02em}
+        .phone .live{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;border-radius:6px;padding:1px 7px;background:rgba(248,113,113,.2);color:#f87171;margin-left:6px;vertical-align:middle}
+        .phone .meta{font-size:11px;color:var(--muted);margin-bottom:10px}
+        .phone .go{display:block;text-align:center;background:var(--green);color:#04120d;font-weight:800;font-size:13px;border-radius:10px;padding:9px;margin-top:12px}
+        .phone .go.light{background:#f2f6fb}
+        .phone .stat{display:flex;align-items:baseline;gap:6px;margin-top:10px}.phone .stat b{white-space:nowrap;font-size:26px;font-family:"Barlow Condensed",sans-serif}.phone .stat span{font-size:11px;color:var(--muted)}
+        .tree{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;align-items:center;min-height:230px}
+        .tree div.c{display:flex;flex-direction:column;justify-content:space-around;gap:5px;height:230px}
+        .tree i{display:block;font-style:normal;font-size:9.5px;font-weight:700;padding:4px 5px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .tree i.p{background:rgba(16,185,129,.22);border-color:var(--green)}
+        .tree i.g{background:rgba(245,185,66,.2);border-color:var(--gold);text-align:center}
+        .tabs3{display:flex;gap:5px;margin-bottom:10px}.tabs3 b{font-size:10px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}.tabs3 b.on{background:var(--green);color:#04120d;border-color:var(--green)}
+        .pk{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:8px 10px;margin-bottom:7px;font-size:12px;font-weight:600}
+        .pk .t{margin-left:auto;font-size:10px;font-weight:800;border-radius:6px;padding:2px 7px}
+        .pk .t.w{background:rgba(16,185,129,.2);color:var(--green)}.pk .t.l{background:rgba(248,113,113,.18);color:#f87171}.pk .t.o{background:rgba(255,255,255,.08);color:var(--muted)}
+        .games3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+        .game-card{text-align:center}
+        .game-card h3{font-size:42px;font-weight:800;margin-top:6px}.game-card h3 span{color:var(--gold)}
+        .game-card p{color:#cbd5e1;margin:8px auto 0;max-width:300px}
+        @media(max-width:900px){.games3{grid-template-columns:1fr;gap:44px}}
+        .field{position:relative;overflow:hidden;background:linear-gradient(180deg,#07110d,#08140f);border-block:1px solid var(--line)}
+        .field::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 79px,rgba(255,255,255,.04) 79px 81px);pointer-events:none}
+        .field .wrap{position:relative}
         .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
         .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
         .card h3{font-size:24px;margin-bottom:6px}
@@ -112,9 +143,48 @@
             <a class="btn" href="index.html?go=1&mode=signup">Create your group &mdash; it&rsquo;s free</a>
             <a class="btn ghost" href="#how">See how it works</a>
         </div>
-        <small>No sportsbook account needed. Join in about a minute.</small>
+        <small>Squares, brackets, pools and bet tracking. No sportsbook account needed. Join in about a minute.</small>
     </div>
 </header>
+
+<section class="field" id="games">
+    <div class="wrap">
+        <div class="kicker" style="text-align:center">The games everybody knows</div>
+        <h2 class="sec-h" style="text-align:center">Squares. Brackets. <span>Pools.</span></h2>
+        <p class="sub" style="margin:0 auto 26px;text-align:center">No sportsbook account needed. Easy party games for everyone in the chat, all in one hub.</p>
+        <div class="games3">
+            <div class="game-card">
+                <div class="stage"><span class="deco" style="top:30px;right:6%">&#127944;</span>
+                    <div class="phone" aria-hidden="true"><div class="scr" style="text-align:left">
+                        <h4>Super Bowl Squares <span class="live">Live</span></h4><div class="meta">10x10 grid &middot; numbers drawn for you</div>
+                        <div class="sq" id="sq"></div>
+                        <div class="stat"><b>84 / 100</b><span>boxes claimed</span></div><span class="go">View board</span></div></div></div>
+                <h3>Squares</h3><p>Claim your boxes, the numbers are drawn at random, and quarter winners show up on the board by themselves.</p>
+            </div>
+            <div class="game-card">
+                <div class="stage"><span class="deco" style="top:30px;right:4%">&#127942;</span>
+                    <div class="phone" aria-hidden="true"><div class="scr" style="text-align:left">
+                        <h4>March Madness</h4><div class="tabs3"><b class="on">East</b><b>West</b><b>South</b><b>Final</b></div>
+                        <div class="tree"><div class="c"><i class="p">1 Duke</i><i>16 Vermont</i><i>8 Utah</i><i class="p">9 Drake</i><i class="p">5 Baylor</i><i>12 Liberty</i><i>4 Purdue</i><i class="p">13 Yale</i></div>
+                        <div class="c"><i class="p">Duke</i><i class="p">Baylor</i><i>Purdue</i><i>Utah</i></div><div class="c"><i class="p">Duke</i><i>Purdue</i></div><div class="c"><i class="g">Duke</i></div></div>
+                        <div class="stat"><b>45 / 63</b><span>picks made</span></div><span class="go">Fill out my bracket</span></div></div></div>
+                <h3>Brackets</h3><p>March Madness and the World Cup knockout rounds. One bracket per person, live standings, and a tiebreaker.</p>
+            </div>
+            <div class="game-card">
+                <div class="stage"><span class="deco" style="top:34px;right:6%">&#128681;</span>
+                    <div class="phone" aria-hidden="true"><div class="scr" style="text-align:left">
+                        <h4>Pick&rsquo;em &amp; Survivor</h4><div class="meta">Week 12 &middot; locks at kickoff</div>
+                        <div class="pk">Chiefs over Raiders<span class="t w">Won</span></div>
+                        <div class="pk">Eagles over Cowboys<span class="t w">Won</span></div>
+                        <div class="pk">Bills over Jets<span class="t o">Pending</span></div>
+                        <div class="pk">Lions over Bears<span class="t l">Lost</span></div>
+                        <div class="stat"><b>3 left</b><span>in Survivor &middot; last one standing wins</span></div><span class="go light">Make my picks</span></div></div></div>
+                <h3>Pools</h3><p>Weekly pick&rsquo;em and Survivor. Games lock at kickoff and results grade themselves.</p>
+            </div>
+        </div>
+        <p style="text-align:center;margin:36px 0 0"><a class="btn" href="index.html?go=1&mode=signup">Start a group</a></p>
+    </div>
+</section>
 
 <section id="how">
     <div class="wrap">
@@ -141,21 +211,6 @@
             <div class="bar"><i></i>Scanning bet slip</div>
             <div class="scan"><div>&#10003; Ravens -3.5 <b>(-110)</b></div><div>&#10003; Over 48.5 total <b>(-110)</b></div><div>&#10003; Anytime TD <b>(+120)</b></div></div>
             <div class="bet"><header><span>Alex &middot; 3-leg parlay</span><span class="pill">Pending</span></header><div class="leg">Ravens -3.5 &middot; Over 48.5 &middot; Anytime TD</div><footer><span>$10 @ +596</span><span>To win $59.60</span></footer></div>
-        </div>
-    </div>
-</section>
-
-<section>
-    <div class="wrap feat flip">
-        <div class="copy">
-            <div class="kicker">Mini games</div>
-            <h2 class="sec-h">Squares, Flags, Survivor, <span>Pick&rsquo;em &amp; brackets.</span></h2>
-            <p class="sub" style="margin-bottom:0">All your group&rsquo;s party games in one hub, with no sportsbook account needed. Easy for everyone in the chat to jump in.</p>
-            <ul><li>Super Bowl Squares with the numbers drawn for you</li><li>Flag pots for any game, counted live</li><li>Survivor and weekly pick&rsquo;em</li><li>March Madness and World Cup brackets</li></ul>
-        </div>
-        <div class="mock" aria-hidden="true">
-            <div class="bar"><i></i>Squares &middot; 84 / 100 claimed</div>
-            <div class="sq" id="sq"></div>
         </div>
     </div>
 </section>

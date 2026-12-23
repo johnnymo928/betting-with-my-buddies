@@ -3,7 +3,7 @@
 import { auth, db, esc } from "./fb.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
-    collection, doc, getDoc, updateDoc, onSnapshot, getCountFromServer, serverTimestamp,
+    collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, getCountFromServer, serverTimestamp, Timestamp,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
@@ -16,6 +16,8 @@ onAuthStateChanged(auth, async u => {
     const t = await u.getIdTokenResult(true);                        // fresh token, so a just-granted claim shows up
     if (t.claims.superadmin !== true) { fail("This page is for the site's superadmins."); return; }
     $("groups-panel").hidden = false;
+    $("t-panel").hidden = false;
+    onSnapshot(collection(db, "tournaments"), s => { tours = s.docs.map(d => ({ id: d.id, ...d.data() })); drawTours(); if (resId) drawResults(); }, e => { console.error(e); fail("Couldn't load brackets."); });
     unsub = onSnapshot(collection(db, "groups"), s => {
         groups = s.docs.map(d => ({ id: d.id, ...d.data() }));
         draw(); loadExtras();
@@ -83,4 +85,130 @@ $("list").onclick = async e => {
             await updateDoc(doc(db, "groups", id), { status: "active", deletedBy: null, deletedAt: null });
         }
     } catch (err) { console.error(err); fail("That didn't go through: " + (err.code || err.message)); }
+};
+
+
+/* ---------- tournament brackets (built here once, pulled by groups) ---------- */
+let tours = [], editId = null, resId = null, resTab = 0;
+const ms = t => (t?.toMillis ? t.toMillis() : t) || 0;
+const toLocalInput = v => { if (!v) return ""; const d = new Date(v - new Date(v).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+const shape = t => { try { return BK.structure(t); } catch (e) { return null; } };
+const fmt = v => v ? new Date(v).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "no lock set";
+const asT = d => ({ ...d, regions: d.regions || [], results: d.results || {}, lock: ms(d.lock) });
+
+function drawTours() {
+    $("t-list").innerHTML = tours.slice().sort((a, b) => (b.year || 0) - (a.year || 0)).map(d => {
+        const t = asT(d), n = Object.keys(t.results).length;
+        return `<div class="group-card" data-id="${esc(d.id)}">
+            <div><strong>${esc(d.name)}</strong> <span class="badge ${d.published ? "pre" : ""}">${d.published ? "published" : "draft"}</span> <span class="muted">${esc(BK.KINDS[d.kind]?.label || d.kind)} &middot; ${esc(String(d.year || ""))}</span></div>
+            <div class="muted">Locks ${esc(fmt(t.lock))} &middot; ${n} result${n === 1 ? "" : "s"} entered</div>
+            <div class="row-btns"><button class="btn" data-t="edit">Edit teams &amp; settings</button><button class="btn" data-t="results">Enter results</button><button class="btn danger" data-t="del">Delete</button></div></div>`;
+    }).join("") || `<p class="empty">No brackets yet. Click &ldquo;+ New bracket&rdquo;.</p>`;
+}
+$("t-list").onclick = async e => {
+    const b = e.target.closest("button[data-t]"); if (!b) return;
+    const id = b.closest(".group-card").dataset.id, d = tours.find(x => x.id === id); fail("");
+    if (b.dataset.t === "edit") openEditor(d);
+    else if (b.dataset.t === "results") openResults(id);
+    else if (b.dataset.t === "del") {
+        if (!confirm(`Delete "${d.name}"? Groups that added it lose it, and their members' picks become unreachable.`)) return;
+        try { await deleteDoc(doc(db, "tournaments", id)); if (editId === id) $("t-editor").hidden = true; if (resId === id) closeResults(); } catch (er) { fail("Couldn't delete: " + (er.code || er.message)); }
+    }
+};
+
+const kindOptions = () => Object.entries(BK.KINDS).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("");
+$("te-kind").innerHTML = kindOptions();
+function drawRegionBoxes(kind, data) {
+    const K = BK.KINDS[kind], have = data?.regions || [];
+    if (kind === "ncaam") {
+        $("te-regions").innerHTML = [0, 1, 2, 3].map(i => `<fieldset class="bk-region"><legend>Region ${i + 1}</legend>
+            <input id="te-rn${i}" type="text" maxlength="24" value="${esc(have[i]?.name || K.defaultNames[i])}" aria-label="Region ${i + 1} name">
+            <textarea id="te-rt${i}" rows="16" placeholder="One team per line, seed 1 first and seed 16 last" aria-label="Region ${i + 1} teams">${esc((have[i]?.teams || []).join("\n"))}</textarea></fieldset>`).join("");
+        $("te-hint").textContent = "After Selection Sunday, enter the 64 teams: 16 per region, one per line, in seed order (1 seed first, 16 seed last). Put the regions in Final Four order: regions 1 and 2 meet in one semifinal, 3 and 4 in the other. Fix a team's spelling any time without losing anyone's picks.";
+    } else {
+        $("te-regions").innerHTML = `<fieldset class="bk-region" style="grid-column:1/-1"><legend>Knockout teams</legend>
+            <textarea id="te-rt0" rows="18" placeholder="One team per line, in bracket order" aria-label="Teams in bracket order">${esc((have[0]?.teams || []).join("\n"))}</textarea></fieldset>`;
+        $("te-hint").textContent = "One team per line in bracket order: the first two teams meet in the first game, the next two in the second, and so on. Use 8, 16, 32 or 64 teams. The winners of games 1 and 2 meet in the next round, so list the teams the way the official bracket reads from top to bottom.";
+    }
+}
+function openEditor(d) {
+    editId = d?.id || null; resId = null; $("t-results").hidden = true;
+    const kind = d?.kind || "ncaam", y = d?.year || (new Date().getMonth() >= 6 ? new Date().getFullYear() + 1 : new Date().getFullYear());
+    $("te-title").textContent = d ? d.name : "New bracket";
+    $("te-kind").value = kind; $("te-kind").disabled = !!d;
+    $("te-name").value = d?.name || (kind === "ncaam" ? "March Madness" : "World Cup");
+    $("te-year").value = y; $("te-lock").value = toLocalInput(ms(d?.lock) || (kind === "ncaam" ? new Date(y, 2, 19, 12, 0).getTime() : 0));
+    $("te-pub").checked = !!d?.published; $("te-error").textContent = ""; $("te-msg").textContent = "";
+    drawRegionBoxes(kind, d); $("t-editor").hidden = false; $("t-editor").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("t-new").onclick = () => openEditor(null);
+$("te-kind").onchange = () => {
+    const k = $("te-kind").value; $("te-name").value = k === "ncaam" ? "March Madness" : "World Cup";
+    $("te-lock").value = k === "ncaam" ? toLocalInput(new Date(Number($("te-year").value) || 2027, 2, 19, 12, 0).getTime()) : "";
+    drawRegionBoxes(k, null);
+};
+$("te-cancel").onclick = () => { $("t-editor").hidden = true; editId = null; };
+$("te-save").onclick = async () => {
+    const err = $("te-error"); err.textContent = ""; fail("");
+    const kind = $("te-kind").value, name = $("te-name").value.trim(), year = Number($("te-year").value), lock = new Date($("te-lock").value).getTime();
+    const lines = id => $(id).value.split("\n").map(x => x.replace(/^\s*\d{1,2}[.)]\s+/, "").trim()).filter(Boolean);
+    if (!name) { err.textContent = "Give the bracket a name."; return; }
+    if (!year) { err.textContent = "Enter the year."; return; }
+    if (!lock) { err.textContent = "Pick the date and time the picks lock."; return; }
+    let regions;
+    if (kind === "ncaam") {
+        regions = [0, 1, 2, 3].map(i => ({ name: $("te-rn" + i).value.trim() || `Region ${i + 1}`, teams: lines("te-rt" + i) }));
+        const bad = regions.findIndex(r => r.teams.length !== 16);
+        if (bad >= 0) { err.textContent = `${regions[bad].name} needs exactly 16 teams (it has ${regions[bad].teams.length}).`; return; }
+    } else {
+        const teams = lines("te-rt0");
+        if (![8, 16, 32, 64].includes(teams.length)) { err.textContent = `Use 8, 16, 32 or 64 teams (you have ${teams.length}).`; return; }
+        regions = [{ name: "Knockout stage", teams }];
+    }
+    if ($("te-pub").checked && regions.some(r => new Set(r.teams.map(x => x.toLowerCase())).size !== r.teams.length) &&
+        !confirm("Two teams in a region share a name. Publish anyway?")) return;
+    const prev = editId ? tours.find(x => x.id === editId) : null;
+    let results = prev?.results || {}, finalScore = prev?.finalScore ?? null;
+    const sameShape = prev && prev.regions?.length === regions.length && prev.regions[0].teams.length === regions[0].teams.length;
+    if (prev && !sameShape) {
+        if (!confirm("The number of teams changed, so the official results will be cleared. Continue?")) return;
+        results = {}; finalScore = null;
+    }
+    let id = editId;
+    if (!id) { id = `${kind}-${year}`; let n = 2; while (tours.some(x => x.id === id)) id = `${kind}-${year}-${n++}`; }
+    try {
+        await setDoc(doc(db, "tournaments", id), { kind, name, year, regions, lock: Timestamp.fromMillis(lock), results, finalScore, published: $("te-pub").checked, updatedAt: serverTimestamp() });
+        editId = id; $("te-title").textContent = name; $("te-kind").disabled = true;
+        $("te-msg").textContent = "Saved."; setTimeout(() => { $("te-msg").textContent = ""; }, 3000);
+    } catch (e) { console.error(e); err.textContent = "Couldn't save: " + (e.code || e.message); }
+};
+
+// results: click the winner of each game
+function openResults(id) { resId = id; resTab = 0; $("t-editor").hidden = true; editId = null; $("t-results").hidden = false; drawResults(); $("t-results").scrollIntoView({ behavior: "smooth", block: "start" }); }
+function closeResults() { resId = null; $("t-results").hidden = true; }
+$("tr-close").onclick = closeResults;
+function drawResults() {
+    const d = tours.find(x => x.id === resId); if (!d) { closeResults(); return; }
+    const t = asT(d), s = shape(t); if (!s) return;
+    $("tr-title").textContent = `${d.name} ${d.year || ""}`;
+    const names = BK.tabNames(t, s); if (resTab >= names.length) resTab = 0;
+    $("tr-tabs").innerHTML = names.map((n, i) => `<button type="button" data-tab="${i}" class="${i === resTab ? "on" : ""}" role="tab">${esc(n)}</button>`).join("");
+    $("tr-tabs").hidden = names.length < 2;
+    $("tr-board").innerHTML = BK.board(esc, t, s, resTab, t.results, t.results, true, true);
+    $("tr-count").textContent = `${s.all.filter(g => t.results[g]).length} of ${s.all.length} results entered`;
+    if (document.activeElement !== $("tr-final")) $("tr-final").value = d.finalScore ?? "";
+}
+$("tr-tabs").onclick = e => { const b = e.target.closest("button[data-tab]"); if (!b) return; resTab = Number(b.dataset.tab); drawResults(); };
+$("tr-board").onclick = async e => {
+    const b = e.target.closest("button[data-g]"); if (!b) return;
+    const d = tours.find(x => x.id === resId), t = asT(d), s = shape(t), g = b.dataset.g, key = b.dataset.t;
+    const res = { ...t.results };
+    if (res[g] === key) delete res[g]; else res[g] = key;
+    BK.tidy(s, res); $("tr-error").textContent = "";
+    d.results = res; drawResults();
+    try { await updateDoc(doc(db, "tournaments", resId), { results: res, updatedAt: serverTimestamp() }); } catch (er) { $("tr-error").textContent = "Couldn't save: " + (er.code || er.message); }
+};
+$("tr-final").onchange = async () => {
+    const v = $("tr-final").value;
+    try { await updateDoc(doc(db, "tournaments", resId), { finalScore: v === "" ? null : Number(v), updatedAt: serverTimestamp() }); } catch (er) { $("tr-error").textContent = "Couldn't save: " + (er.code || er.message); }
 };

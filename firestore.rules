@@ -30,11 +30,13 @@ service cloud.firestore {
         (d.private == false && d.stake is number && d.stake >= 0));
     }
 
-    // March Madness bracket: the admins' setup (settings/bracket) holds the lock time. Entries can be written until then
-    // and other people's entries stay hidden until then.
-    function bracketSetup(gid) { return /databases/$(database)/documents/groups/$(gid)/settings/bracket; }
-    function bracketOpen(gid) { return exists(bracketSetup(gid)) && request.time < get(bracketSetup(gid)).data.lock; }
-    function bracketLocked(gid) { return exists(bracketSetup(gid)) && request.time >= get(bracketSetup(gid)).data.lock; }
+    // Tournament brackets (March Madness, World Cup...): the superadmin builds each one once in the top-level tournaments collection.
+    // A group's admins pull it down (groups/{g}/pulls/{t}); members' picks live in groups/{g}/pulls/{t}/entries/{uid}.
+    // Entries can be written until the tournament's lock time, and other people's entries stay hidden until then.
+    function tournamentPath(t) { return /databases/$(database)/documents/tournaments/$(t); }
+    function pullPath(gid, t) { return /databases/$(database)/documents/groups/$(gid)/pulls/$(t); }
+    function bracketOpen(gid, t) { return exists(pullPath(gid, t)) && request.time < get(tournamentPath(t)).data.lock; }
+    function bracketLocked(gid, t) { return exists(pullPath(gid, t)) && request.time >= get(tournamentPath(t)).data.lock; }
 
     function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
@@ -68,6 +70,12 @@ service cloud.firestore {
     }
 
     // ---------- groups ----------
+    // ----- tournament brackets: published ones are readable by any signed-in user; only the superadmin writes -----
+    match /tournaments/{t} {
+      allow read: if signedIn() && (isSuper() || resource.data.published == true);
+      allow write: if isSuper();
+    }
+
     match /groups/{gid} {
       // Owners can still read their group while it is soft-deleted (needed for auto-restore).
       // isSuper() comes first so the superadmin can list every group in one query.
@@ -296,16 +304,23 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/groups/$(gid)/squares/$(resource.data.boardId)).data.get('numbers', null) == null);
       }
 
-      // ----- bracket entries: one per member (id = their uid), editable until the bracket locks -----
-      match /brackets/{u} {
-        allow read: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid) || bracketLocked(gid)));
-        allow create, update: if inGroup(gid) && u == uid()
-          && request.resource.data.authorUid == uid()
-          && request.resource.data.keys().hasOnly(['authorUid', 'picks', 'tiebreak', 'updatedAt'])
-          && request.resource.data.picks is map
-          && request.resource.data.picks.size() <= 63
-          && bracketOpen(gid);
-        allow delete: if isSuper() || adminOfActive(gid) || (inGroup(gid) && u == uid() && bracketOpen(gid));
+      // ----- pulled tournaments (admins add one the superadmin published) and their entries (one per member, id = their uid) -----
+      match /pulls/{t} {
+        allow read: if inGroup(gid) || isSuper();
+        allow create: if adminOfActive(gid) && exists(tournamentPath(t)) && get(tournamentPath(t)).data.published == true
+          && request.resource.data.keys().hasOnly(['pulledAt', 'pulledBy']) && request.resource.data.pulledBy == uid();
+        allow delete: if isSuper() || adminOfActive(gid);
+
+        match /entries/{u} {
+          allow read: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid) || bracketLocked(gid, t)));
+          allow create, update: if inGroup(gid) && u == uid()
+            && request.resource.data.authorUid == uid()
+            && request.resource.data.keys().hasOnly(['authorUid', 'picks', 'tiebreak', 'updatedAt'])
+            && request.resource.data.picks is map
+            && request.resource.data.picks.size() <= 127
+            && bracketOpen(gid, t);
+          allow delete: if isSuper() || adminOfActive(gid) || (inGroup(gid) && u == uid() && bracketOpen(gid, t));
+        }
       }
 
       // ----- settings (admins) and feedback -----

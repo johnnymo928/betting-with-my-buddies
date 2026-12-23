@@ -283,32 +283,51 @@ test("an admin can change the group's sports but nothing else; a member cannot",
   await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { sports: ["nfl"] }));
 });
 
-test("bracket: members save their own entry until the lock; others' entries hide until then", async () => {
-  const setup = (lock) => env.withSecurityRulesDisabled(async (c) => setDoc(doc(c.firestore(), "groups/g1/settings/bracket"), { year: 2027, regions: [], lock, results: {} }));
+test("tournaments: only the superadmin builds them; admins pull published ones; members pick until the lock", async () => {
+  await seed();
+  const sup = () => as("boss", { superadmin: true });
+  const tour = (o = {}) => ({ kind: "ncaam", name: "March Madness", year: 2027, regions: [], lock: future(), results: {}, published: true, ...o });
   const entry = (u, o = {}) => ({ authorUid: u, picks: { "1-0": "0-1" }, tiebreak: 140, updatedAt: Date.now(), ...o });
-  // no setup yet: nobody can enter
-  await assertFails(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem")));
-  await setup(future());
-  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem")));
-  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem", { tiebreak: 150 })));
-  await assertFails(setDoc(doc(as("mem"), "groups/g1/brackets/mem2"), entry("mem2")));              // not for someone else
-  await assertFails(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem", { extra: 1 })));
-  await assertFails(setDoc(doc(as("out"), "groups/g1/brackets/out"), entry("out")));                // outsider
-  await assertSucceeds(setDoc(doc(as("mem2"), "groups/g1/brackets/mem2"), entry("mem2")));
-  // before the lock: own entry yes, other members' no, admins yes
-  await assertSucceeds(getDoc(doc(as("mem"), "groups/g1/brackets/mem")));
-  await assertFails(getDoc(doc(as("mem"), "groups/g1/brackets/mem2")));
-  await assertSucceeds(getDocs(query(collection(as("mem"), "groups/g1/brackets"), where("authorUid", "==", "mem"))));
-  await assertFails(getDocs(collection(as("mem"), "groups/g1/brackets")));
-  await assertSucceeds(getDocs(collection(as("adm"), "groups/g1/brackets")));
-  // after the lock: no more edits, everyone can read
-  await setup(past());
-  await assertFails(setDoc(doc(as("mem"), "groups/g1/brackets/mem"), entry("mem", { tiebreak: 99 })));
-  await assertFails(deleteDoc(doc(as("mem"), "groups/g1/brackets/mem")));
-  await assertSucceeds(getDocs(collection(as("mem"), "groups/g1/brackets")));
-  await assertSucceeds(deleteDoc(doc(as("adm"), "groups/g1/brackets/mem2")));                       // admins can still remove an entry
-  // only admins write the setup
-  await assertFails(setDoc(doc(as("mem"), "groups/g1/settings/bracket"), { lock: past() }));
+  const E = (u) => `groups/g1/pulls/t1/entries/${u}`;
+  // only the superadmin writes; signed-in users read published ones; drafts stay hidden
+  await assertFails(setDoc(doc(as("adm"), "tournaments/t1"), tour()));
+  await assertSucceeds(setDoc(doc(sup(), "tournaments/t1"), tour()));
+  await assertSucceeds(setDoc(doc(sup(), "tournaments/draft"), tour({ published: false })));
+  await assertSucceeds(getDoc(doc(as("mem"), "tournaments/t1")));
+  await assertFails(getDoc(doc(as("mem"), "tournaments/draft")));
+  await assertSucceeds(getDocs(query(collection(as("mem"), "tournaments"), where("published", "==", true))));
+  await assertFails(getDocs(collection(as("mem"), "tournaments")));
+  await assertSucceeds(getDoc(doc(sup(), "tournaments/draft")));
+  // not pulled yet: nobody can enter
+  await assertFails(setDoc(doc(as("mem"), E("mem")), entry("mem")));
+  // pulling: admins only, published only
+  const pull = u => ({ pulledAt: Date.now(), pulledBy: u });
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/pulls/t1"), pull("mem")));
+  await assertFails(setDoc(doc(as("adm"), "groups/g1/pulls/draft"), pull("adm")));
+  await assertFails(setDoc(doc(as("adm"), "groups/g1/pulls/t1"), pull("own")));                    // as someone else
+  await assertSucceeds(setDoc(doc(as("adm"), "groups/g1/pulls/t1"), pull("adm")));
+  await assertSucceeds(getDoc(doc(as("mem"), "groups/g1/pulls/t1")));
+  await assertFails(getDoc(doc(as("out"), "groups/g1/pulls/t1")));
+  // entries until the lock
+  await assertSucceeds(setDoc(doc(as("mem"), E("mem")), entry("mem")));
+  await assertSucceeds(setDoc(doc(as("mem"), E("mem")), entry("mem", { tiebreak: 150 })));
+  await assertFails(setDoc(doc(as("mem"), E("mem2")), entry("mem2")));                             // not for someone else
+  await assertFails(setDoc(doc(as("mem"), E("mem")), entry("mem", { extra: 1 })));
+  await assertFails(setDoc(doc(as("out"), E("out")), entry("out")));                               // outsider
+  await assertSucceeds(setDoc(doc(as("mem2"), E("mem2")), entry("mem2")));
+  await assertSucceeds(getDoc(doc(as("mem"), E("mem"))));
+  await assertFails(getDoc(doc(as("mem"), E("mem2"))));
+  await assertSucceeds(getDocs(query(collection(as("mem"), "groups/g1/pulls/t1/entries"), where("authorUid", "==", "mem"))));
+  await assertFails(getDocs(collection(as("mem"), "groups/g1/pulls/t1/entries")));
+  await assertSucceeds(getDocs(collection(as("adm"), "groups/g1/pulls/t1/entries")));
+  // after the lock (the superadmin moves it): no edits, everyone reads
+  await setDoc(doc(sup(), "tournaments/t1"), tour({ lock: past() }));
+  await assertFails(setDoc(doc(as("mem"), E("mem")), entry("mem", { tiebreak: 99 })));
+  await assertFails(deleteDoc(doc(as("mem"), E("mem"))));
+  await assertSucceeds(getDocs(collection(as("mem"), "groups/g1/pulls/t1/entries")));
+  await assertSucceeds(deleteDoc(doc(as("adm"), E("mem2"))));                                      // admins can still remove an entry
+  await assertFails(deleteDoc(doc(as("mem"), "groups/g1/pulls/t1")));
+  await assertSucceeds(deleteDoc(doc(as("adm"), "groups/g1/pulls/t1")));
 });
 
 test("QR auto-join: only when the group allows it, with the current code, as a plain member", async () => {

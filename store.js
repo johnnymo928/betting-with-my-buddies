@@ -22,7 +22,7 @@ const Store = (() => {
     let F = null;                                   // firebase modules once loaded
     let myGroupList = [];
     let uidNow = null, gid = null, gdoc = null, role = null, userDoc = null;
-    const COLL = ["members", "bets", "comments", "posts", "poolPicks", "flags", "squares", "squareClaims", "settings"];
+    const COLL = ["members", "bets", "comments", "posts", "pulls", "poolPicks", "flags", "squares", "squareClaims", "settings"];
     const raw = {}, ovl = {};                       // raw: last server snapshot; ovl: our writes not yet confirmed
     COLL.forEach(c => { raw[c] = new Map(); ovl[c] = new Map(); });
     const stakes = {};                              // private stakes we are allowed to see: betId -> amount
@@ -352,39 +352,56 @@ const Store = (() => {
         return deleteMany("poolPicks", ids).then(() => ids.length);
     }
 
-    /* ---------- March Madness bracket ----------
-       Setup (admins) lives in settings/bracket: { year, regions: [{ name, teams: [16 names, seed 1..16] } x4], lock, results: { gameId: teamKey }, finalScore }.
-       Entries are brackets/{uid}: { authorUid, picks: { gameId: teamKey }, tiebreak, updatedAt }. Members see only their own entry until the lock. */
-    let bracketMap = new Map(), bracketUnsub = null, bracketMode = null, bracketTimer = 0;
-    const tournament = () => { const t = build().settings.bracket; return t ? { ...t, lock: ms(t.lock), results: t.results || {} } : null; };
-    const bracketLocked = () => { const t = tournament(); return !!t && Date.now() >= t.lock; };
-    const bracketEnabled = () => isAdmin() || sports().includes("ncaab") || !!build().settings.bracket;
+    /* ---------- Tournament brackets (March Madness, World Cup...) ----------
+       The superadmin builds each tournament once in the top-level tournaments collection. A group's admins "pull" a published one
+       (groups/{g}/pulls/{t}); everyone then picks in groups/{g}/pulls/{t}/entries/{uid}: { authorUid, picks, tiebreak, updatedAt }.
+       Teams, lock time and official results always come from the one shared tournament doc. Members see only their own entry until the lock. */
+    let tMap = new Map(), bracketTimer = 0;
+    const entryMaps = new Map(), entryUnsubs = new Map(), entryModes = new Map();
+    const tdoc = (id, d) => d ? { id, kind: d.kind, name: d.name, year: d.year, regions: d.regions || [], lock: ms(d.lock), results: d.results || {}, finalScore: d.finalScore ?? null } : null;
+    const tournaments = () => [...tMap].map(([id, d]) => tdoc(id, d)).sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.name).localeCompare(b.name));
+    const tournament = id => tdoc(id, tMap.get(id));
+    const pulledIds = () => [...view("pulls").keys()];
+    const pulledTournaments = () => pulledIds().map(tournament).filter(Boolean).sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.name).localeCompare(b.name));
+    const availableTournaments = () => { const have = new Set(pulledIds()); return tournaments().filter(t => !have.has(t.id)); };
+    const bracketLocked = id => { const t = tournament(id); return !!t && Date.now() >= t.lock; };
+    const bracketEnabled = () => isAdmin() || pulledIds().length > 0;
+    const entriesPath = id => ["groups", gid, "pulls", id, "entries"];
     function watchBrackets() {
         if (!ready.done || !F) return;
-        const t = tournament(), mode = !t ? "" : (isAdmin() || bracketLocked()) ? "all" : "mine";
+        const want = new Set(pulledIds().filter(id => tMap.has(id)));
+        entryUnsubs.forEach((u, id) => { if (!want.has(id)) { u(); entryUnsubs.delete(id); entryModes.delete(id); entryMaps.delete(id); } });
         clearTimeout(bracketTimer);
-        if (t && mode === "mine" && t.lock - Date.now() < 2e9) bracketTimer = setTimeout(watchBrackets, Math.max(1000, t.lock - Date.now() + 1500));   // others' entries open at the lock
-        if (mode === bracketMode) return;
-        bracketMode = mode;
-        if (bracketUnsub) { bracketUnsub(); bracketUnsub = null; }
-        if (!mode) { bracketMap = new Map(); changed(); return; }
-        const q = mode === "all" ? col("brackets") : F.query(col("brackets"), F.where("authorUid", "==", uidNow));
-        bracketUnsub = F.onSnapshot(q, s => { bracketMap = new Map(s.docs.map(d => [d.id, d.data()])); changed(); }, e => console.error("brackets", e));
+        let next = Infinity;
+        want.forEach(id => {
+            const t = tournament(id), mode = (isAdmin() || bracketLocked(id)) ? "all" : "mine";
+            if (mode === "mine" && t.lock - Date.now() < 2e9) next = Math.min(next, t.lock);    // others' entries open at the lock
+            if (entryModes.get(id) === mode) return;
+            entryModes.set(id, mode);
+            if (entryUnsubs.has(id)) entryUnsubs.get(id)();
+            const c = F.collection(F.db, ...entriesPath(id));
+            const q = mode === "all" ? c : F.query(c, F.where("authorUid", "==", uidNow));
+            entryUnsubs.set(id, F.onSnapshot(q, s => { entryMaps.set(id, new Map(s.docs.map(d => [d.id, d.data()]))); changed(); }, e => console.error("entries", id, e)));
+        });
+        if (next < Infinity) bracketTimer = setTimeout(watchBrackets, Math.max(1000, next - Date.now() + 1500));
+        changed();
     }
-    const bracketEntries = () => [...bracketMap].map(([id, d]) => ({ id, profileId: d.authorUid, picks: d.picks || {}, tiebreak: d.tiebreak ?? null, updatedAt: ms(d.updatedAt) || 0 }));
-    function saveBracketEntry(picks, tiebreak) {
-        const t = tournament();
-        if (!t) throw new Error("The bracket isn't set up yet.");
+    const bracketEntries = id => [...(entryMaps.get(id) || [])].map(([u, d]) => ({ id: u, profileId: d.authorUid, picks: d.picks || {}, tiebreak: d.tiebreak ?? null, updatedAt: ms(d.updatedAt) || 0 }));
+    function saveBracketEntry(id, picks, tiebreak) {
+        const t = tournament(id);
+        if (!t) throw new Error("That bracket isn't available.");
         if (Date.now() >= t.lock) throw new Error("The bracket is locked.");
         const d = clean({ authorUid: uidNow, picks, tiebreak: tiebreak == null ? null : tiebreak, updatedAt: Date.now() });
-        bracketMap.set(uidNow, d); changed();
-        return F.setDoc(ref("brackets", uidNow), d);
+        const m = entryMaps.get(id) || new Map(); m.set(uidNow, d); entryMaps.set(id, m); changed();
+        return F.setDoc(F.doc(F.db, ...entriesPath(id), uidNow), d);
     }
-    function saveTournament(t) {                                       // admins
-        const d = { ...clean({ year: t.year, regions: t.regions, results: t.results || {}, finalScore: t.finalScore ?? null }), lock: F.Timestamp.fromMillis(t.lock) };
-        run([["settings", "bracket", d]], () => F.setDoc(ref("settings", "bracket"), d));
+    function deleteBracketEntry(id, u) { const m = entryMaps.get(id); if (m) { m.delete(u); changed(); } return F.deleteDoc(F.doc(F.db, ...entriesPath(id), u)); }
+    function pullTournament(id) {                                       // admins: add a published tournament to this group
+        if (!isAdmin()) throw new Error("Only admins can add a bracket.");
+        const d = { pulledAt: Date.now(), pulledBy: uidNow };
+        run([["pulls", id, d]], () => F.setDoc(ref("pulls", id), d));
     }
-    function deleteBracketEntry(id) { bracketMap.delete(id); changed(); return F.deleteDoc(ref("brackets", id)); }
+    function unpullTournament(id) { if (!isAdmin()) return; run([["pulls", id, DEL]], () => F.deleteDoc(ref("pulls", id))); }
 
     /* ---------- Flags ---------- generic shared records, one per flag game / player */
     const recs = mode => build().flags.filter(p => p.mode === mode);
@@ -555,13 +572,16 @@ const Store = (() => {
             want.delete("group"); got(); changed();
         }, e => fail("group", e));
 
+        F.onSnapshot(F.query(F.collection(F.db, "tournaments"), F.where("published", "==", true)),
+            s => { tMap = new Map(s.docs.map(d => [d.id, d.data()])); changed(); watchBrackets(); }, e => console.error("tournaments", e));
+
         COLL.forEach(c => F.onSnapshot(col(c), s => {
             raw[c] = new Map(s.docs.map(d => [d.id, d.data()]));
             // overlay entries the server has now confirmed (same data) are dropped when their write finishes; stale ones fall away there
             want.delete(c); got(); changed();
             if (c === "bets") { loadStakes(); if (ready.done) reconcileShared(); }
             if (c === "members") { const m = raw.members.get(uidNow); if (m) role = m.role; }
-            if (c === "settings" || c === "members") watchBrackets();
+            if (c === "pulls" || c === "members") watchBrackets();
         }, e => fail(c, e)));
 
         // our own shared leaderboard copies
@@ -595,7 +615,7 @@ const Store = (() => {
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment, posts, addPost, removePost,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
-        tournament, bracketLocked, bracketEnabled, bracketEntries, saveBracketEntry, saveTournament, deleteBracketEntry,
+        tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
         squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
         bets, removedBets, addBet, setLegStatus, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
         betStatus, betProfit, multiplier, exposure, fmtOdds, money, unitsOf,

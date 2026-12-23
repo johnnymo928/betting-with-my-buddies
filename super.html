@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="viewport-fit.js?v=20261223a"></script>
+    <script src="viewport-fit.js?v=20261223b"></script>
     <title>Superadmin - Bettin with Buddies</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261223a">
+    <link rel="stylesheet" href="style.css?v=20261223b">
 </head>
 <body>
 <header class="topbar">
@@ -20,6 +20,37 @@
 
 <main class="dashboard page-narrow wide">
     <p class="form-error" id="top-error" role="alert" style="grid-column:1/-1"></p>
+
+    <section class="panel panel-wide" id="t-panel" hidden>
+        <div class="panel-head"><h2><span class="tag tag-gold">BRACKETS</span> Tournaments</h2>
+            <span class="page-info"><button class="btn primary" id="t-new" type="button">+ New bracket</button></span></div>
+        <p class="hint">Build a bracket once and every group can add it. Publish it when the field is set; groups&rsquo; admins then see it and add it to their group. The lock time and official results come from here, so you only enter them once for everyone.</p>
+        <div class="group-list" id="t-list"></div>
+    </section>
+
+    <section class="panel panel-wide" id="t-editor" hidden>
+        <div class="panel-head"><h2><span class="tag">EDIT</span> <span id="te-title">Bracket</span></h2></div>
+        <div class="bk-setup">
+            <label>Name <input id="te-name" type="text" maxlength="60"></label>
+            <label>Type <select id="te-kind"></select></label>
+            <label>Year <input id="te-year" type="number" min="2020" max="2100"></label>
+            <label>Picks lock at <input id="te-lock" type="datetime-local"></label>
+            <label class="bk-check"><input id="te-pub" type="checkbox"> Published (groups can add it)</label>
+        </div>
+        <div class="bk-regions" id="te-regions"></div>
+        <p class="hint" id="te-hint"></p>
+        <div class="form-error" id="te-error" role="alert"></div>
+        <div class="bk-actions"><button class="btn primary" id="te-save" type="button">Save bracket</button><button class="btn ghost" id="te-cancel" type="button">Close</button><span class="muted" id="te-msg"></span></div>
+    </section>
+
+    <section class="panel panel-wide" id="t-results" hidden>
+        <div class="panel-head"><h2><span class="tag">RESULTS</span> <span id="tr-title"></span></h2><span class="page-info"><button class="btn ghost" id="tr-close" type="button">Close</button></span></div>
+        <p class="hint">Click the winner of each game as it finishes. Click it again to undo. Every group that added this bracket updates right away.</p>
+        <div class="bk-bar"><div class="seg bk-tabs" id="tr-tabs" role="tablist" aria-label="Region"></div>
+            <label class="bk-who">Final total score <input id="tr-final" type="number" min="0" max="400" style="width:90px"></label><span class="muted" id="tr-count"></span></div>
+        <div class="form-error" id="tr-error" role="alert"></div>
+        <div class="bk-scroll"><div class="bk-board" id="tr-board"></div></div>
+    </section>
 
     <section class="panel" id="groups-panel" hidden>
         <div class="panel-head"><h2><span class="tag tag-gold">ALL GROUPS</span> <span id="count"></span></h2></div>
@@ -35,7 +66,8 @@
     </section>
 </main>
 
-<script src="firebase-config.js?v=20261223a"></script>
-<script type="module" src="super.js?v=20261223a"></script>
+<script src="firebase-config.js?v=20261223b"></script>
+<script src="bracket-core.js?v=20261223b"></script>
+<script type="module" src="super.js?v=20261223b"></script>
 </body>
 </html>
