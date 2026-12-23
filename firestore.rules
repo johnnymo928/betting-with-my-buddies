@@ -166,10 +166,12 @@ service cloud.firestore {
             && request.resource.data.role in ['admin', 'member']
             && only(['role']))
           // You can rename yourself.
-          || (uid() == m && groupActive(gid) && only(['profileName'])
+          || (uid() == m && groupActive(gid) && only(['profileName', 'symbol'])
               && request.resource.data.profileName is string
               && request.resource.data.profileName.size() > 0
-              && request.resource.data.profileName.size() <= 40)
+              && request.resource.data.profileName.size() <= 40
+              && (!('symbol' in request.resource.data)
+                  || (request.resource.data.symbol is string && request.resource.data.symbol.size() <= 12)))
           || isSuper()
         );
 

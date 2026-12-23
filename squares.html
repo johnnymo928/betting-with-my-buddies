@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script src="viewport-fit.js?v=20261223f"></script>
+    <script src="viewport-fit.js?v=20261223g"></script>
     <title>Squares &middot; Bettin with Buddies</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261223f">
+    <link rel="stylesheet" href="style.css?v=20261223g">
 </head>
 <body>
 <header class="topbar">
@@ -25,6 +25,8 @@
         </div>
         <div class="pool-controls">
             <label>Board <select id="sq-board"></select></label>
+            <label class="sq-sym">Your symbol <input id="sq-sym" type="text" maxlength="6" placeholder="e.g. 🔥" autocomplete="off" aria-label="Your symbol on squares you claim"></label>
+            <span class="sq-picks" id="sq-picks" role="group" aria-label="Pick a symbol"></span>
             
         </div>
         <p class="hint" id="sq-rules"></p>
@@ -50,9 +52,9 @@
     </section>
 </main>
 
-<script src="config.js?v=20261223f"></script>
-<script src="firebase-config.js?v=20261223f"></script>
-<script src="store.js?v=20261223f"></script>
-<script src="boot.js?v=20261223f" data-scripts="live.js,nav.js,squares.js"></script>
+<script src="config.js?v=20261223g"></script>
+<script src="firebase-config.js?v=20261223g"></script>
+<script src="store.js?v=20261223g"></script>
+<script src="boot.js?v=20261223g" data-scripts="live.js,nav.js,squares.js"></script>
 </body>
 </html>

@@ -85,6 +85,7 @@ function renderAll(boards) {
     ).join("") : `<tr><td colspan="6" class="muted">No squares claimed yet.</td></tr>`);
 }
 function render() {
+    drawSymbol();
     const boards = sortedBoards();
     renderAll(boards);
     if (!boards.some(b => b.id === boardId)) boardId = boards[0]?.id || "";
@@ -121,7 +122,7 @@ function render() {
     const rows = idx.map(r => `<tr><th class="sq-side">${label(b, "home", r)}</th>${idx.map(c => {
         const n = r * S + c, pid = claims[n], p = pid && Store.profile(pid);
         const cls = ["sq-cell", pid ? "taken" : "free", pid === me ? "mine" : "", winSq.has(n) ? "win" : ""].join(" ");
-        return `<td><button type="button" class="${cls}" data-n="${n}" ${p ? `style="--c:${esc(p.color)}"` : ""} title="${p ? esc(p.name) : "Open"}">${p ? esc(p.name.slice(0, 3)) : ""}</button></td>`;
+        return `<td><button type="button" class="${cls}" data-n="${n}" ${p ? `style="--c:${esc(p.color)}"` : ""} title="${p ? esc(p.name) : "Open"}">${p ? (p.symbol ? `<span class="sym">${esc(p.symbol)}</span>` : esc(p.name.slice(0, 3))) : ""}</button></td>`;
     }).join("")}</tr>`).join("");
     $("sq-grid-wrap").innerHTML = `<div class="sq-axis"><span>${esc(b.away.name)} &rarr;</span></div>
         <div class="sq-flex"><div class="sq-axis-v"><span>${esc(b.home.name)} &darr;</span></div>
@@ -158,6 +159,19 @@ $("sq-grid-wrap").onclick = e => {
 
 const loadAll = () => Promise.all(Store.squareBoards().map(loadScore));
 async function refresh() { await Store.autoDrawSquares(); render(); await loadAll(); render(); }
+// your own symbol: shown on every square you claim, on every board
+const SYMBOLS = ["\u{1F525}", "\u{1F410}", "\u{1F451}", "\u{1F4B0}", "\u{1F340}", "\u{1F3AF}", "\u{1F985}", "\u{1F43B}", "\u{1F42F}", "\u2B50", "\u{1F480}", "\u{1F3C8}"];
+function drawSymbol() {
+    const mine = Store.profile(Store.me().uid)?.symbol || "";
+    if (document.activeElement !== $("sq-sym")) $("sq-sym").value = mine;
+    $("sq-picks").innerHTML = SYMBOLS.map(s => `<button type="button" class="sq-pick ${s === mine ? "on" : ""}" data-s="${s}" aria-label="Use ${s}">${s}</button>`).join("") +
+        (mine ? `<button type="button" class="sq-pick clr" data-s="" aria-label="Clear symbol">Clear</button>` : "");
+}
+function saveSymbol(v) { try { Store.setSymbol(v); } catch (e) { $("sq-error").textContent = e.message; } render(); }
+$("sq-picks").onclick = e => { const b = e.target.closest("button[data-s]"); if (b) saveSymbol(b.dataset.s); };
+$("sq-sym").onchange = () => saveSymbol($("sq-sym").value);
+$("sq-sym").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); saveSymbol($("sq-sym").value); } };
+
 window.addEventListener("storage", render);          // a sync pull brought new claims
 refresh();
 setInterval(() => { Store.autoDrawSquares().then(render); if (!document.hidden) loadAll().then(render); }, 60000);

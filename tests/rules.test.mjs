@@ -363,3 +363,14 @@ test("feed posts: members post as themselves; only the author or an admin remove
   await setDoc(doc(as("mem"), "groups/g1/posts/p7"), ok);
   await assertSucceeds(deleteDoc(doc(as("adm"), "groups/g1/posts/p7")));
 });
+
+test("symbols: members set their own symbol on their member doc, and nothing else about it", async () => {
+  await seed();
+  const m = u => doc(as(u), `groups/g1/members/${u}`);
+  await assertSucceeds(updateDoc(m("mem"), { symbol: "🔥" }));
+  await assertSucceeds(updateDoc(m("mem"), { symbol: "" }));
+  await assertFails(updateDoc(m("mem"), { symbol: "x".repeat(13) }));       // too long
+  await assertFails(updateDoc(m("mem"), { symbol: 5 }));                    // not text
+  await assertFails(updateDoc(doc(as("mem"), "groups/g1/members/mem2"), { symbol: "🔥" }));   // someone else's
+  await assertFails(updateDoc(m("mem"), { symbol: "🔥", role: "admin" }));  // no sneaking in a promotion
+});

@@ -63,7 +63,7 @@ const Store = (() => {
     /* ---------- derived lists ---------- */
     function build() {
         if (cache) return cache;
-        const members = [...view("members")].map(([id, d]) => ({ id, name: d.profileName, color: colorFor(id), role: d.role, joinedAt: ms(d.joinedAt) || 0 }))
+        const members = [...view("members")].map(([id, d]) => ({ id, name: d.profileName, symbol: d.symbol || "", color: colorFor(id), role: d.role, joinedAt: ms(d.joinedAt) || 0 }))
             .sort((a, b) => a.joinedAt - b.joinedAt || a.name.localeCompare(b.name));
         const bets = [...view("bets")].map(([id, d]) => ({
             id, profileId: d.authorUid, authorUid: d.authorUid, createdAt: ms(d.createdAt) || 0, kickoff: ms(d.kickoff),
@@ -150,6 +150,14 @@ const Store = (() => {
     /* ---------- Profiles (the group's members) ---------- */
     const profiles = () => build().members.slice();
     const profile = id => build().members.find(p => p.id === id);
+    // your own symbol: an emoji or a couple of characters shown on the Squares you claim
+    function setSymbol(text) {
+        if (!uidNow) throw new Error("Sign in first.");
+        const sym = Array.from(String(text || "").trim()).slice(0, 3).join("");
+        const cur = view("members").get(uidNow);
+        run([["members", uidNow, { ...cur, symbol: sym }]], () => F.updateDoc(ref("members", uidNow), { symbol: sym }));
+        return sym;
+    }
     function updateProfile(id, fields) {                          // you can rename yourself
         if (id !== uidNow) throw new Error("You can only change your own name.");
         const n = String(fields.name || "").trim();
@@ -624,7 +632,7 @@ const Store = (() => {
     return {
         ready, sync: { enabled: true, status: () => syncStatus, lastError: () => lastError, pending: () => pendingN, onStatus: f => statusListeners.push(f), pull: async () => {} },
         COLORS, esc, uid, me, group, myGroups: () => myGroupList.slice(), SPORTS, sports, view: viewSport, setView, allowsLeague, betSports, isAdmin, isOwner, canGrade, signOut,
-        profiles, profile, updateProfile,
+        profiles, profile, updateProfile, setSymbol,
         comments, allComments, addComment, removeComment, posts, addPost, removePost,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
         fantasyLeagues, fantasyEnabled, saveFantasyLeagues, tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketsLoaded, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
