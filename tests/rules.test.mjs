@@ -374,3 +374,18 @@ test("symbols: members set their own symbol on their member doc, and nothing els
   await assertFails(updateDoc(doc(as("mem"), "groups/g1/members/mem2"), { symbol: "🔥" }));   // someone else's
   await assertFails(updateDoc(m("mem"), { symbol: "🔥", role: "admin" }));  // no sneaking in a promotion
 });
+
+test("sportsbook partners: any signed-in user reads them; only the superadmin writes, https links only", async () => {
+  await seed();
+  const good = { name: "Book", blurb: "x", url: "https://example.com/a?b=1", states: "", active: true, order: 1, updatedAt: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(as("boss", { superadmin: true }), "offers/o1"), good));
+  await assertFails(setDoc(doc(as("boss", { superadmin: true }), "offers/o2"), { ...good, url: "http://insecure.com" }));
+  await assertFails(setDoc(doc(as("boss", { superadmin: true }), "offers/o3"), { ...good, url: "javascript:alert(1)" }));
+  await assertFails(setDoc(doc(as("boss", { superadmin: true }), "offers/o4"), { ...good, extra: 1 }));
+  await assertFails(setDoc(doc(as("own"), "offers/o5"), good));              // a group owner is not the superadmin
+  await assertSucceeds(getDoc(doc(as("mem"), "offers/o1")));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "offers/o1")));
+  await assertSucceeds(setDoc(doc(as("boss", { superadmin: true }), "siteConfig/offers"), { on: false }));
+  await assertFails(setDoc(doc(as("mem"), "siteConfig/offers"), { on: true }));
+  await assertSucceeds(getDoc(doc(as("mem"), "siteConfig/offers")));
+});

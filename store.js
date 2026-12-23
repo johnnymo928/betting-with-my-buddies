@@ -365,6 +365,9 @@ const Store = (() => {
        (groups/{g}/pulls/{t}); everyone then picks in groups/{g}/pulls/{t}/entries/{uid}: { authorUid, picks, tiebreak, updatedAt }.
        Teams, lock time and official results always come from the one shared tournament doc. Members see only their own entry until the lock. */
     let tMap = new Map(), bracketTimer = 0, tLoaded = false;
+    /* Sportsbook partners (set by the superadmin): shown only while the master switch is on and the partner is active with an https link. */
+    let offerDocs = [], offersOn = true, offersLoaded = false;
+    const offers = () => (offersOn ? offerDocs.filter(o => o.active && /^https:\/\//.test(o.url || "")).sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(b.name)) : []);
     const entryMaps = new Map(), entryUnsubs = new Map(), entryModes = new Map();
     const tdoc = (id, d) => d ? { id, kind: d.kind, name: d.name, year: d.year, regions: d.regions || [], lock: ms(d.lock), results: d.results || {}, finalScore: d.finalScore ?? null } : null;
     const tournaments = () => [...tMap].map(([id, d]) => tdoc(id, d)).sort((a, b) => (b.year || 0) - (a.year || 0) || String(a.name).localeCompare(b.name));
@@ -595,6 +598,9 @@ const Store = (() => {
         F.onSnapshot(F.query(F.collection(F.db, "tournaments"), F.where("published", "==", true)),
             s => { tMap = new Map(s.docs.map(d => [d.id, d.data()])); tLoaded = true; changed(); watchBrackets(); }, e => { console.error("tournaments", e); tLoaded = true; changed(); });
 
+        F.onSnapshot(F.collection(F.db, "offers"), s => { offerDocs = s.docs.map(d => ({ id: d.id, ...d.data() })); offersLoaded = true; changed(); }, e => { console.error("offers", e); offersLoaded = true; changed(); });
+        F.onSnapshot(F.doc(F.db, "siteConfig", "offers"), s => { offersOn = !s.exists() || s.data().on !== false; changed(); }, e => console.error("siteConfig", e));
+
         COLL.forEach(c => F.onSnapshot(col(c), s => {
             raw[c] = new Map(s.docs.map(d => [d.id, d.data()]));
             // overlay entries the server has now confirmed (same data) are dropped when their write finishes; stale ones fall away there
@@ -635,7 +641,7 @@ const Store = (() => {
         profiles, profile, updateProfile, setSymbol,
         comments, allComments, addComment, removeComment, posts, addPost, removePost,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
-        fantasyLeagues, fantasyEnabled, saveFantasyLeagues, tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketsLoaded, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
+        offers, fantasyLeagues, fantasyEnabled, saveFantasyLeagues, tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketsLoaded, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
         squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
         bets, removedBets, addBet, setLegStatus, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
         betStatus, betProfit, multiplier, exposure, fmtOdds, money, unitsOf,

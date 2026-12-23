@@ -1,7 +1,6 @@
 /* Injects the shared nav bar into every group page's .topbar. Runs after Store.ready (see boot.js). */
 (function () {
     const g = Store.group().id, q = "?g=" + encodeURIComponent(g);
-    const ver = ((document.currentScript && document.currentScript.src.match(/[?]v=([^&]+)/)) || [])[1] || "";
     const links = [
         ["index.html", "Groups", false],
         ["feed.html", "Feed", true],
@@ -40,7 +39,7 @@
             .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.view() === "nfl"))
             .filter(([href]) => href !== "bracket.html" || Store.bracketEnabled())      // groups that play college basketball (or an admin set it up)
             .filter(([href]) => href !== "fantasy.html" || Store.fantasyEnabled())      // only when an owner or admin has turned it on (Members page)
-            .filter(([href]) => href !== "offers.html" || (window.activeOffers && window.activeOffers().length))   // only once a partner link is set (offers-config.js)
+            .filter(([href]) => href !== "offers.html" || Store.offers().length)   // only while the superadmin has an active sportsbook partner
             .filter(([href]) => href !== "admin.html" || Store.isAdmin());         // admins and the owner only
         const a = ([href, label, inGroup]) =>
             `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`;
@@ -51,7 +50,7 @@
         menu.innerHTML = sec("Betting", "", site.filter(l => !TOOLS.includes(l[0]))) + sec("Mini games", "games", games) + sec("Group", "", site.filter(l => TOOLS.includes(l[0])));
     };
     draw();
-    if (!window.activeOffers) { const o = document.createElement("script"); o.src = "offers-config.js" + (ver ? "?v=" + ver : ""); o.onload = draw; document.head.appendChild(o); }   // sportsbook partners decide whether the Sportsbooks link shows
+    window.addEventListener("storage", draw);   // partner list loads and changes live
     let switcher = null;
     if (Store.sports().length > 1) {                       // one-sport groups have nothing to switch
         const sw = document.createElement("label");

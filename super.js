@@ -17,6 +17,9 @@ onAuthStateChanged(auth, async u => {
     if (t.claims.superadmin !== true) { fail("This page is for the site's superadmins."); return; }
     $("groups-panel").hidden = false;
     $("t-panel").hidden = false;
+    $("o-panel").hidden = false;
+    onSnapshot(collection(db, "offers"), s => { offs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(b.name)); drawOffers(); }, e => { console.error(e); fail("Couldn't load sportsbook partners."); });
+    onSnapshot(doc(db, "siteConfig", "offers"), s => { $("o-master").checked = !s.exists() || s.data().on !== false; });
     onSnapshot(collection(db, "tournaments"), s => { tours = s.docs.map(d => ({ id: d.id, ...d.data() })); drawTours(); if (resId) drawResults(); }, e => { console.error(e); fail("Couldn't load brackets."); });
     unsub = onSnapshot(collection(db, "groups"), s => {
         groups = s.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -90,6 +93,38 @@ $("list").onclick = async e => {
 
 /* ---------- tournament brackets (built here once, pulled by groups) ---------- */
 let tours = [], editId = null, resId = null, resTab = 0;
+
+/* ---------- sportsbook affiliate partners ---------- */
+let offs = [];
+const oerr = m => { $("o-error").textContent = m || ""; };
+function drawOffers() {
+    $("o-list").innerHTML = offs.map(o => `<div class="group-card" data-id="${esc(o.id)}"><div class="gc-main"><b>${esc(o.name)}</b> <span class="pill ${o.active ? "w" : ""}">${o.active ? "Active" : "Hidden"}</span>
+        <div class="muted">${esc(o.blurb || "")}${o.states ? " · " + esc(o.states) : ""}</div><div class="muted" style="word-break:break-all">${esc(o.url)}</div></div>
+        <div class="row-btns"><button class="btn" data-o="toggle">${o.active ? "Hide" : "Activate"}</button><button class="btn" data-o="edit">Edit</button><button class="btn danger" data-o="del">Delete</button></div></div>`).join("") || '<p class="empty">No partners yet. Add one below.</p>';
+}
+$("o-master").onchange = async e => { oerr(""); try { await setDoc(doc(db, "siteConfig", "offers"), { on: e.target.checked }); } catch (er) { oerr("Couldn't save: " + (er.code || er.message)); e.target.checked = !e.target.checked; } };
+let offEdit = null;
+$("o-add").onclick = async () => {
+    oerr("");
+    const name = $("o-name").value.trim(), url = $("o-url").value.trim();
+    if (!name) return oerr("Enter the partner's name.");
+    if (!/^https:\/\//.test(url)) return oerr("The link must start with https://");
+    const prev = offs.find(x => x.id === offEdit);
+    const data = { name, url, blurb: $("o-blurb").value.trim(), states: $("o-states").value.trim(), active: prev ? !!prev.active : false, order: prev ? (prev.order || 0) : offs.length + 1, updatedAt: serverTimestamp() };
+    try {
+        await setDoc(doc(db, "offers", offEdit || "o" + Date.now().toString(36)), data);
+        offEdit = null; ["o-name", "o-url", "o-blurb", "o-states"].forEach(i => { $(i).value = ""; }); $("o-add").textContent = "Add partner";
+    } catch (er) { oerr("Couldn't save: " + (er.code || er.message)); }
+};
+$("o-list").onclick = async e => {
+    const b = e.target.closest("button[data-o]"); if (!b) return; oerr("");
+    const id = b.closest(".group-card").dataset.id, o = offs.find(x => x.id === id); if (!o) return;
+    try {
+        if (b.dataset.o === "toggle") await updateDoc(doc(db, "offers", id), { active: !o.active, updatedAt: serverTimestamp() });
+        else if (b.dataset.o === "edit") { offEdit = id; $("o-name").value = o.name; $("o-url").value = o.url; $("o-blurb").value = o.blurb || ""; $("o-states").value = o.states || ""; $("o-add").textContent = "Save changes"; $("o-name").focus(); }
+        else if (b.dataset.o === "del" && confirm('Delete "' + o.name + '"?')) await deleteDoc(doc(db, "offers", id));
+    } catch (er) { oerr("Couldn't save: " + (er.code || er.message)); }
+};
 const ms = t => (t?.toMillis ? t.toMillis() : t) || 0;
 const toLocalInput = v => { if (!v) return ""; const d = new Date(v - new Date(v).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 const shape = t => { try { return BK.structure(t); } catch (e) { return null; } };

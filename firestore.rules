@@ -76,6 +76,22 @@ service cloud.firestore {
       allow write: if isSuper();
     }
 
+    // ----- sportsbook affiliate partners: any signed-in user reads them; only the superadmin edits them -----
+    match /offers/{o} {
+      allow read: if signedIn();
+      allow create, update: if isSuper() && request.resource.data.keys().hasOnly(['name','blurb','url','states','active','order','updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.url is string && request.resource.data.url.matches('https://.*') && request.resource.data.url.size() <= 600
+        && request.resource.data.blurb is string && request.resource.data.blurb.size() <= 140
+        && request.resource.data.states is string && request.resource.data.states.size() <= 140
+        && request.resource.data.active is bool;
+      allow delete: if isSuper();
+    }
+    match /siteConfig/{d} {
+      allow read: if signedIn();
+      allow write: if isSuper();
+    }
+
     match /groups/{gid} {
       // Owners can still read their group while it is soft-deleted (needed for auto-restore).
       // isSuper() comes first so the superadmin can list every group in one query.
