@@ -222,7 +222,7 @@ function renderReset() {
     $("reset-flags").innerHTML = games.length ? games.map(g => {
         const n = Store.recs("flagplayer").filter(p => p.gameId === g.id && !p.removed).length;
         return `<div class="sq-admin" data-id="${esc(g.id)}">
-            <div><b>${esc(g.name)}</b> <span class="muted">· ${g.flags || 0} flags · ${n} players${g.winner ? " · winner: " + esc(g.winner.name) : ""}</span></div>
+            <div><b>${esc(g.name)}</b> <span class="muted">· ${g.flags || 0} ${esc(g.stat?.label || "flags")} · ${n} players${g.winner ? " · winner: " + esc(g.winner.name) : ""}</span></div>
             <div class="row-btns">
                 <button class="btn ghost" data-fl="reset" type="button">Reset count &amp; winner</button>
                 <button class="btn ghost" data-fl="players" type="button">Remove all players</button>

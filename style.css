@@ -990,3 +990,8 @@ body.tv .topbar.has-qr{padding-right:300px;min-height:190px}
 .pf-block input[type=text]{min-width:220px}
 .pf-preview{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px;color:var(--muted)}
 .pf-cell{cursor:default;display:inline-flex;align-items:center;justify-content:center}
+.fl-config{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+.fl-config h3{flex-basis:100%;margin:0;font-family:"Barlow Condensed",sans-serif;text-transform:uppercase;font-size:24px}
+.fl-config label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.fl-config .hint{flex-basis:100%;margin:0}
+tr.fl-picked td{background:rgba(16,185,129,.12)}

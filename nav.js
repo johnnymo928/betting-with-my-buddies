@@ -10,7 +10,7 @@
         ["fantasy.html", "Fantasy", true],
         ["pool.html", "Pool", true],
         ["squares.html", "Squares", true],
-        ["flags.html", "Flags", true],
+        ["flags.html", "Pots", true],
         ["bracket.html", "Bracket", true],
         ["profile.html", "Profile", true],
         ["betting101.html", "Betting 101", true],
@@ -19,7 +19,7 @@
     ];
     const cur = location.pathname.split("/").pop() || "index.html";
     // Pool and Flags are NFL games: leaving the NFL view on one of those pages goes back to Scores
-    if (["pool.html", "flags.html"].includes(cur) && Store.view() !== "nfl") { location.replace("dashboard.html" + q); return; }
+    if (["pool.html"].includes(cur) && Store.view() !== "nfl") { location.replace("dashboard.html" + q); return; }
     // Three groups: the site, the mini games, and the group's own tools. Shown as a left sidebar on wide screens and as two compact rows on narrow ones.
     const TOOLS_EXTRA = "betting101.html";
     const GAMES = ["pool.html", "squares.html", "flags.html", "bracket.html"], TOOLS = ["profile.html", "betting101.html", "feedback.html", "admin.html"];
@@ -36,7 +36,6 @@
     const draw = () => {
         const shown = links
             .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.view() === "nfl"))
-            .filter(([href]) => href !== "flags.html" || Store.view() === "nfl")
             .filter(([href]) => href !== "bracket.html" || Store.bracketEnabled())      // groups that play college basketball (or an admin set it up)
             .filter(([href]) => href !== "fantasy.html" || Store.fantasyEnabled())      // only when an owner or admin has turned it on (Members page)
             .filter(([href]) => href !== "admin.html" || Store.isAdmin());         // admins and the owner only
