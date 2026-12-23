@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="viewport-fit.js?v=20261223f"></script>
+    <title>Fantasy &middot; Bettin with Buddies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261223f">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="index.html" aria-label="Bettin with Buddies: home">
+        <img class="logo-full" src="logo-new.png" alt="Bettin with Buddies" width="480" height="477">
+    </a>
+</header>
+
+<main class="dashboard page-narrow wide">
+    <section class="panel panel-wide" id="fx-top">
+        <div class="panel-head"><h2><span class="tag tag-gold">FANTASY</span> <span id="fx-title">Fantasy leagues</span></h2><span class="page-info" id="fx-sub"></span></div>
+        <div class="seg bk-tabs" id="fx-tabs" role="tablist" aria-label="Leagues"></div>
+        <div id="fx-admin" hidden>
+            <form id="fx-form" class="form inline" novalidate>
+                <input id="fx-id" type="text" inputmode="numeric" placeholder="Sleeper league ID or link" aria-label="Sleeper league ID or link" autocomplete="off">
+                <button class="btn primary" type="submit">Add league</button>
+            </form>
+            <p class="hint">Your league stays in Sleeper. Paste its league ID (or the link from the Sleeper app or sleeper.com) and this page shows the standings and weekly matchups for the whole group. Nothing here can change your Sleeper league.</p>
+            <div class="form-error" id="fx-error" role="alert"></div>
+        </div>
+    </section>
+
+    <div id="fx-empty" class="empty" hidden></div>
+
+    <section class="panel panel-wide" id="fx-matchups" hidden>
+        <div class="panel-head"><h2><span class="tag">MATCHUPS</span> <span id="fx-week"></span></h2>
+            <span class="page-info"><button class="btn ghost sm" id="fx-prev" type="button" aria-label="Previous week">&larr;</button> <button class="btn ghost sm" id="fx-next" type="button" aria-label="Next week">&rarr;</button></span></div>
+        <div class="fx-games" id="fx-games"></div>
+    </section>
+
+    <section class="panel panel-wide" id="fx-standings" hidden>
+        <div class="panel-head"><h2><span class="tag">STANDINGS</span></h2><span class="page-info" id="fx-link"></span></div>
+        <div class="table-wrap"><table class="table" id="fx-table"></table></div>
+        <p class="hint muted">Tiebreaker is points for. Scores come straight from Sleeper and refresh every minute.</p>
+    </section>
+</main>
+
+<script src="config.js?v=20261223f"></script>
+<script src="firebase-config.js?v=20261223f"></script>
+<script src="store.js?v=20261223f"></script>
+<script src="boot.js?v=20261223f" data-scripts="live.js,nav.js,fantasy.js"></script>
+</body>
+</html>

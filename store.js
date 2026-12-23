@@ -405,6 +405,16 @@ const Store = (() => {
     }
     function unpullTournament(id) { if (!isAdmin()) return; run([["pulls", id, DEL]], () => F.deleteDoc(ref("pulls", id))); }
 
+    /* ---------- Fantasy leagues (Sleeper) ----------
+       settings/fantasy = { leagues: [{ id, name }] }. The leagues live in Sleeper; we only keep their IDs. */
+    const fantasyLeagues = () => (build().settings.fantasy?.leagues || []).filter(l => l && l.id).map(l => ({ id: String(l.id), name: String(l.name || "Fantasy league") }));
+    const fantasyEnabled = () => isAdmin() || fantasyLeagues().length > 0;
+    function saveFantasyLeagues(list) {
+        if (!isAdmin()) throw new Error("Only admins can change the fantasy leagues.");
+        const d = { leagues: list.map(l => ({ id: String(l.id), name: String(l.name).slice(0, 60) })) };
+        run([["settings", "fantasy", d]], () => F.setDoc(ref("settings", "fantasy"), d));
+    }
+
     /* ---------- Flags ---------- generic shared records, one per flag game / player */
     const recs = mode => build().flags.filter(p => p.mode === mode);
     function putRec(r) {
@@ -617,7 +627,7 @@ const Store = (() => {
         profiles, profile, updateProfile,
         comments, allComments, addComment, removeComment, posts, addPost, removePost,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
-        tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketsLoaded, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
+        fantasyLeagues, fantasyEnabled, saveFantasyLeagues, tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketsLoaded, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
         squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
         bets, removedBets, addBet, setLegStatus, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
         betStatus, betProfit, multiplier, exposure, fmtOdds, money, unitsOf,

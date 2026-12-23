@@ -965,3 +965,15 @@ body.tv .topbar.has-qr{padding-right:300px;min-height:190px}
 .bk-av{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--panel-2,var(--panel))}
 .bk-av small{margin-left:6px}
 .bk-check{flex-direction:row!important;align-items:center;gap:8px!important;text-transform:none!important;letter-spacing:0!important;font-size:14px!important}
+
+/* ---------- Fantasy (Sleeper) ---------- */
+.fx-games{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.fx-game{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--panel-2,var(--panel));overflow:hidden}
+.fx-side{display:flex;align-items:center;gap:10px;padding:10px 14px}
+.fx-side + .fx-side{border-top:1px solid var(--line)}
+.fx-side.win{background:rgba(16,185,129,.14);box-shadow:inset 3px 0 0 var(--accent)}
+.fx-nm{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.fx-pts{font-family:"Barlow Condensed",sans-serif;font-size:22px}
+.fx-av{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;background:var(--line);display:inline-block}
+.fx-team{display:flex;align-items:center;gap:10px}.fx-team span:last-child{display:flex;flex-direction:column;line-height:1.2}
+.fx-live{position:absolute;top:8px;right:10px;font-size:10px;font-weight:800;letter-spacing:.08em;color:#f87171}

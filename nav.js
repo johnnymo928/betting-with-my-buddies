@@ -7,6 +7,7 @@
         ["dashboard.html", "Scores", true],
         ["bet.html", "Place Bet", true],
         ["insights.html", "Insights", true],
+        ["fantasy.html", "Fantasy", true],
         ["pool.html", "Pool", true],
         ["squares.html", "Squares", true],
         ["flags.html", "Flags", true],
@@ -36,6 +37,7 @@
             .filter(([href]) => href !== "pool.html" || (!Store.poolHidden() && Store.view() === "nfl"))
             .filter(([href]) => href !== "flags.html" || Store.view() === "nfl")
             .filter(([href]) => href !== "bracket.html" || Store.bracketEnabled())      // groups that play college basketball (or an admin set it up)
+            .filter(([href]) => href !== "fantasy.html" || Store.fantasyEnabled())      // admins can add a league; others see it once one exists
             .filter(([href]) => href !== "admin.html" || Store.isAdmin());         // admins and the owner only
         const a = ([href, label, inGroup]) =>
             `<a href="${href}${inGroup ? q : ""}" ${href === cur ? 'class="active" aria-current="page"' : ""}>${label}</a>`;
