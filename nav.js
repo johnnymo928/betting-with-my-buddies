@@ -3,6 +3,7 @@
     const g = Store.group().id, q = "?g=" + encodeURIComponent(g);
     const links = [
         ["index.html", "Home", false],
+        ["feed.html", "Feed", true],
         ["dashboard.html", "Scores", true],
         ["bet.html", "Place Bet", true],
         ["insights.html", "Insights", true],

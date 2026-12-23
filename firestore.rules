@@ -244,6 +244,15 @@ service cloud.firestore {
         allow delete: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid)));
       }
 
+      // ----- group feed posts: any member posts; the author or an admin removes -----
+      match /posts/{id} {
+        allow read: if inGroup(gid) || isSuper();
+        allow create: if inGroup(gid) && request.resource.data.authorUid == uid()
+          && request.resource.data.keys().hasOnly(['authorUid', 'text', 'createdAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500;
+        allow delete: if isSuper() || (inGroup(gid) && (resource.data.authorUid == uid() || isAdmin(gid)));
+      }
+
       // ----- pool picks (pick'em and survivor). Locked once the game starts. -----
       match /poolPicks/{id} {
         allow read: if inGroup(gid) || isSuper();

@@ -327,3 +327,20 @@ test("QR auto-join: only when the group allows it, with the current code, as a p
   await assertFails(updateDoc(doc(as("mem"), "groups/g1"), { autoJoin: false }));
   await assertFails(updateDoc(doc(as("own"), "groups/g1"), { autoJoin: "yes" }));
 });
+
+test("feed posts: members post as themselves; only the author or an admin removes; outsiders see nothing", async () => {
+  await seed();
+  const ok = { authorUid: "mem", text: "hello", createdAt: Date.now() };
+  await assertSucceeds(setDoc(doc(as("mem"), "groups/g1/posts/p1"), ok));
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/posts/p2"), { ...ok, authorUid: "mem2" }));      // as someone else
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/posts/p3"), { ...ok, text: "" }));              // empty
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/posts/p4"), { ...ok, text: "x".repeat(501) })); // too long
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/posts/p5"), { ...ok, extra: 1 }));              // unknown field
+  await assertFails(setDoc(doc(as("out"), "groups/g1/posts/p6"), { ...ok, authorUid: "out" }));      // not in the group
+  await assertSucceeds(getDoc(doc(as("mem2"), "groups/g1/posts/p1")));
+  await assertFails(getDoc(doc(as("out"), "groups/g1/posts/p1")));
+  await assertFails(deleteDoc(doc(as("mem2"), "groups/g1/posts/p1")));
+  await assertSucceeds(deleteDoc(doc(as("mem"), "groups/g1/posts/p1")));
+  await setDoc(doc(as("mem"), "groups/g1/posts/p7"), ok);
+  await assertSucceeds(deleteDoc(doc(as("adm"), "groups/g1/posts/p7")));
+});

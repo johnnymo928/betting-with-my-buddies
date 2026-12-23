@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="viewport-fit.js?v=20261222zg"></script>
+    <title>Feed &middot; Bettin with Buddies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261222zg">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="index.html" aria-label="Bettin with Buddies: home">
+        <img class="logo-full" src="logo-new.png" alt="Bettin with Buddies" width="480" height="477">
+    </a>
+</header>
+
+<main class="dashboard page-narrow">
+    <section class="panel panel-wide feed-compose">
+        <div class="panel-head"><h2><span class="tag tag-gold">FEED</span> Group feed</h2></div>
+        <textarea id="post-in" maxlength="500" rows="2" placeholder="Talk some trash, share a pick, call a shot&hellip;" aria-label="Post to the group"></textarea>
+        <div class="feed-row">
+            <span class="muted" id="post-count">0 / 500</span>
+            <span class="form-error" id="post-err" role="alert"></span>
+            <button class="btn" id="post-btn" type="button">Post</button>
+        </div>
+    </section>
+
+    <section class="panel panel-wide">
+        <div class="feed-filter" role="group" aria-label="Show">
+            <button type="button" class="on" data-f="all">Everything</button>
+            <button type="button" data-f="posts">Posts</button>
+            <button type="button" data-f="bets">Bets</button>
+        </div>
+        <div id="feed-list" class="feed-list"></div>
+        <div class="feed-more"><button class="btn ghost" id="feed-more" type="button" hidden>Show more</button></div>
+    </section>
+</main>
+
+<script src="config.js?v=20261222zg"></script>
+<script src="firebase-config.js?v=20261222zg"></script>
+<script src="store.js?v=20261222zg"></script>
+<script src="boot.js?v=20261222zg" data-scripts="live.js,odds.js,ui.js,nav.js,feed.js"></script>
+</body>
+</html>

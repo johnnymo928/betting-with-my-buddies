@@ -68,7 +68,7 @@ const UI = (() => {
                 </div>
                 <div class="cmt-err" data-err="${bet.id}" role="alert"></div>
             </div>`
-            : cs.length ? `<div class="thread home">${line(cs[cs.length - 1])}${cs.length > 1 ? `<span class="muted">+${cs.length - 1} more</span>` : ""}</div>` : "";
+            : `<div class="thread home">${cs.length ? line(cs[cs.length - 1]) : ""}<a class="cmt-link" href="feed.html?g=${encodeURIComponent(Store.group().id)}#bet-${bet.id}">\uD83D\uDCAC ${cs.length ? cs.length + (cs.length === 1 ? " comment" : " comments") : "Comment"}</a></div>`;
 
         return `
         <article class="bet-card ${status}" data-bet="${bet.id}">

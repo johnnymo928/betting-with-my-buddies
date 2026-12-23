@@ -22,7 +22,7 @@ const Store = (() => {
     let F = null;                                   // firebase modules once loaded
     let myGroupList = [];
     let uidNow = null, gid = null, gdoc = null, role = null, userDoc = null;
-    const COLL = ["members", "bets", "comments", "poolPicks", "flags", "squares", "squareClaims", "settings"];
+    const COLL = ["members", "bets", "comments", "posts", "poolPicks", "flags", "squares", "squareClaims", "settings"];
     const raw = {}, ovl = {};                       // raw: last server snapshot; ovl: our writes not yet confirmed
     COLL.forEach(c => { raw[c] = new Map(); ovl[c] = new Map(); });
     const stakes = {};                              // private stakes we are allowed to see: betId -> amount
@@ -72,13 +72,14 @@ const Store = (() => {
             ...(d.deleted ? { deleted: true, deletedAt: ms(d.deletedAt) } : {})
         }));
         const comments = [...view("comments")].map(([id, d]) => ({ id, betId: d.betId, profileId: d.authorUid, text: d.text, createdAt: ms(d.createdAt) || 0 }));
+        const posts = [...view("posts")].map(([id, d]) => ({ id, profileId: d.authorUid, text: d.text, createdAt: ms(d.createdAt) || 0 }));
         const picks = [...view("poolPicks")].map(([id, d]) => ({
             ...d, id, profileId: d.authorUid, createdAt: ms(d.createdAt) || 0, start: d.start ? new Date(ms(d.start)).toISOString() : null }));
         const flags = [...view("flags")].map(([id, d]) => ({ ...d, id }));
         const boards = [...view("squares")].map(([id, d]) => ({ ...d, id, mode: "sqboard", createdAt: ms(d.createdAt) || 0 }));
         const claims = [...view("squareClaims")].map(([id, d]) => ({ id, boardId: d.boardId, n: d.n, profileId: d.authorUid }));
         const settings = {}; view("settings").forEach((d, id) => { settings[id] = d; });
-        return (cache = { members, bets, comments, picks, flags, boards, claims, settings });
+        return (cache = { members, bets, comments, posts, picks, flags, boards, claims, settings });
     }
 
     /* ---------- who and where ---------- */
@@ -300,6 +301,17 @@ const Store = (() => {
         run([["comments", id, d]], () => F.setDoc(ref("comments", id), d));
         return { id, betId, profileId: uidNow, text, createdAt: d.createdAt };
     }
+    /* ---------- Group feed posts ---------- */
+    const posts = () => build().posts.slice().sort((a, b) => b.createdAt - a.createdAt);
+    function addPost(text) {
+        text = String(text || "").trim().slice(0, 500);
+        if (!uidNow) throw new Error("Sign in first.");
+        if (!text) throw new Error("Write something first.");
+        const id = newId("posts"), d = { authorUid: uidNow, text, createdAt: Date.now() };
+        run([["posts", id, d]], () => F.setDoc(ref("posts", id), d));
+        return { id, profileId: uidNow, text, createdAt: d.createdAt };
+    }
+    function removePost(id) { run([["posts", id, DEL]], () => F.deleteDoc(ref("posts", id))); }
     function removeComment(id) { run([["comments", id, DEL]], () => F.deleteDoc(ref("comments", id))); }
 
     /* ---------- Pool picks ----------
@@ -581,7 +593,7 @@ const Store = (() => {
         ready, sync: { enabled: true, status: () => syncStatus, lastError: () => lastError, pending: () => pendingN, onStatus: f => statusListeners.push(f), pull: async () => {} },
         COLORS, esc, uid, me, group, myGroups: () => myGroupList.slice(), SPORTS, sports, view: viewSport, setView, allowsLeague, betSports, isAdmin, isOwner, canGrade, signOut,
         profiles, profile, updateProfile,
-        comments, allComments, addComment, removeComment,
+        comments, allComments, addComment, removeComment, posts, addPost, removePost,
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
         tournament, bracketLocked, bracketEnabled, bracketEntries, saveBracketEntry, saveTournament, deleteBracketEntry,
         squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
