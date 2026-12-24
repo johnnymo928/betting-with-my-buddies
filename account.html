@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0b0f17">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <script src="pwa.js?v=20261223k" defer></script>
+    <script src="viewport-fit.js?v=20261223k"></script>
+    <title>Delete account &middot; Bettin with Buddies</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=20261223k">
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="index.html" aria-label="Bettin with Buddies: home"><img class="logo-full" src="logo-new.png" alt="Bettin with Buddies" width="480" height="477"></a>
+</header>
+
+<main class="dashboard page-narrow wide">
+    <section class="panel panel-wide">
+        <div class="panel-head"><h2><span class="tag tag-red">ACCOUNT</span> Delete my account</h2></div>
+        <p class="hint">This permanently deletes your sign-in and removes you from every group. It can't be undone.</p>
+        <div id="ac-blocked" hidden></div>
+        <div id="ac-main">
+            <h3 class="subhead">What happens</h3>
+            <ul class="ac-list">
+                <li><b>Deleted:</b> your login, your profile, your memberships, your comments and feed posts, your shared global stats, and your bracket picks and upcoming pool picks and bets that haven't started.</li>
+                <li><b>Kept:</b> bets and picks for games that have already started stay in each group's history, so standings and past results don't change. Group admins can still see them under your display name.</li>
+                <li>Groups you own must be deleted first (see below).</li>
+            </ul>
+            <div id="ac-groups" class="muted"></div>
+            <form id="ac-form" class="form" novalidate>
+                <label><span>Your password</span> <input type="password" id="ac-pass" autocomplete="current-password"></label>
+                <label><span>Type <b>DELETE</b> to confirm</span> <input type="text" id="ac-confirm" autocomplete="off" placeholder="DELETE"></label>
+                <p class="form-error" id="ac-error" role="alert"></p>
+                <div class="row-btns"><button class="btn danger" type="submit" id="ac-go">Delete my account</button> <a class="btn ghost" href="index.html">Cancel</a></div>
+            </form>
+            <p class="hint" id="ac-status"></p>
+        </div>
+    </section>
+</main>
+<footer class="fine"><div class="wrap legal-links"><a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms</a> &middot; <a href="responsible.html">Responsible gambling</a></div></footer>
+
+<script src="config.js?v=20261223k"></script>
+<script src="firebase-config.js?v=20261223k"></script>
+<script type="module" src="account.js?v=20261223k"></script>
+</body>
+</html>

@@ -389,3 +389,10 @@ test("sportsbook partners: any signed-in user reads them; only the superadmin wr
   await assertFails(setDoc(doc(as("mem"), "siteConfig/offers"), { on: true }));
   await assertSucceeds(getDoc(doc(as("mem"), "siteConfig/offers")));
 });
+
+test("delete my account: you can delete your own profile, never someone else's", async () => {
+  await seed();
+  await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), "users/mem"), { displayName: "m", email: "mem@x.com", createdAt: Timestamp.now(), shareDefault: false }); await setDoc(doc(ctx.firestore(), "users/mem2"), { displayName: "m2", email: "mem2@x.com", createdAt: Timestamp.now(), shareDefault: false }); });
+  await assertFails(deleteDoc(doc(as("mem"), "users/mem2")));
+  await assertSucceeds(deleteDoc(doc(as("mem"), "users/mem")));
+});

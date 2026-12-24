@@ -55,7 +55,7 @@ service cloud.firestore {
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() > 0
         && request.resource.data.displayName.size() <= 40;
-      allow delete: if isSuper();
+      allow delete: if isSuper() || (signedIn() && uid() == u);       // delete my account (account.html)
 
       // Your list of groups. Written by you, or by a group admin when approving/removing you.
       match /memberships/{gid} {
