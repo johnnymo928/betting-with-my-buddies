@@ -12,13 +12,13 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Bettin Buds">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <script src="pwa.js?v=20261224a" defer></script>
-    <script src="viewport-fit.js?v=20261224a"></script>
+    <script src="pwa.js?v=20261224b" defer></script>
+    <script src="viewport-fit.js?v=20261224b"></script>
     <title>Profile &middot; Bettin with Buddies</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261224a">
+    <link rel="stylesheet" href="style.css?v=20261224b">
 </head>
 <body>
 <header class="topbar">
@@ -47,6 +47,10 @@
         <div class="muted" id="pf-saved"></div>
     </section>
     <section class="panel panel-wide">
+        <div class="panel-head"><h2><span class="tag tag-gold">ALERTS</span> Notifications</h2></div>
+        <div id="nt-box"></div>
+    </section>
+    <section class="panel panel-wide">
         <div class="panel-head"><h2><span class="tag tag-red">ACCOUNT</span> Your account</h2></div>
         <p class="hint">Want out? You can permanently delete your account and leave all your groups. <a href="account.html">Delete my account</a></p>
     </section>
@@ -56,9 +60,9 @@
     </section>
 </main>
 
-<script src="config.js?v=20261224a"></script>
-<script src="firebase-config.js?v=20261224a"></script>
-<script src="store.js?v=20261224a"></script>
-<script src="boot.js?v=20261224a" data-scripts="nav.js,profile.js"></script>
+<script src="config.js?v=20261224b"></script>
+<script src="firebase-config.js?v=20261224b"></script>
+<script src="store.js?v=20261224b"></script>
+<script src="boot.js?v=20261224b" data-scripts="nav.js,profile.js,push.js"></script>
 </body>
 </html>

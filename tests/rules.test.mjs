@@ -396,3 +396,17 @@ test("delete my account: you can delete your own profile, never someone else's",
   await assertFails(deleteDoc(doc(as("mem"), "users/mem2")));
   await assertSucceeds(deleteDoc(doc(as("mem"), "users/mem")));
 });
+
+test("push devices: only you read or write your own; shape is checked", async () => {
+  await seed();
+  const ok = { token: "t".repeat(60), comments: true, graded: true, createdAt: 1, ua: "x" };
+  await assertSucceeds(setDoc(doc(as("mem"), "users/mem/devices/d1"), ok));
+  await assertSucceeds(updateDoc(doc(as("mem"), "users/mem/devices/d1"), { comments: false }));
+  await assertSucceeds(getDoc(doc(as("mem"), "users/mem/devices/d1")));
+  await assertFails(getDoc(doc(as("mem2"), "users/mem/devices/d1")));
+  await assertFails(setDoc(doc(as("mem2"), "users/mem/devices/d2"), ok));
+  await assertFails(setDoc(doc(as("mem"), "users/mem/devices/d3"), { ...ok, token: "short" }));
+  await assertFails(setDoc(doc(as("mem"), "users/mem/devices/d4"), { ...ok, extra: 1 }));
+  await assertFails(setDoc(doc(as("mem"), "users/mem/devices/d5"), { ...ok, comments: "yes" }));
+  await assertSucceeds(deleteDoc(doc(as("mem"), "users/mem/devices/d1")));
+});

@@ -58,6 +58,7 @@ $("ac-form").onsubmit = async e => {
         say("Removing your shared stats…");
         await delWhere(query(collection(db, "sharedBets"), where("authorUid", "==", user.uid)));
         say("Deleting your profile…");
+        try { const ds = await getDocs(collection(db, "users", user.uid, "devices")); for (const d of ds.docs) await del(d.ref); } catch (x) {}   // push notification addresses
         await del(doc(db, "users", user.uid));
         say("Deleting your sign-in…");
         await deleteUser(user);

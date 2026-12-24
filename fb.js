@@ -5,6 +5,7 @@ import { getAuth, connectAuthEmulator } from "https://www.gstatic.com/firebasejs
 import { initializeFirestore, connectFirestoreEmulator } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
+export { app };
 export const auth = getAuth(app);
 // Safari on iPads (and some networks, VPNs and content blockers) can't keep Firestore's default streaming connection open and
 // report "offline". Auto-detect lets the SDK fall back to plain long-polling there, which works everywhere.

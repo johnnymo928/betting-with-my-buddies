@@ -57,6 +57,15 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 40;
       allow delete: if isSuper() || (signedIn() && uid() == u);       // delete my account (account.html)
 
+      // Devices that get push notifications for you (one per browser/phone). Only you; the sender uses the Admin SDK.
+      match /devices/{d} {
+        allow read, delete: if signedIn() && uid() == u;
+        allow create, update: if signedIn() && uid() == u
+          && request.resource.data.keys().hasOnly(['token', 'comments', 'graded', 'createdAt', 'ua'])
+          && request.resource.data.token is string && request.resource.data.token.size() > 20 && request.resource.data.token.size() <= 400
+          && request.resource.data.comments is bool && request.resource.data.graded is bool;
+      }
+
       // Your list of groups. Written by you, or by a group admin when approving/removing you.
       match /memberships/{gid} {
         allow read: if signedIn() && (uid() == u || isSuper());
