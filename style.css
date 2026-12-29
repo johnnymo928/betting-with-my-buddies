@@ -1045,3 +1045,8 @@ body.tv .topbar.has-qr .group-switch{top:184px}
 .status-pill.void{background:rgba(148,163,184,.18);color:var(--muted)}
 .bet-card.void{opacity:.8}
 .dot.void{background:var(--line);color:var(--muted)}
+
+/* LIVE bar: keep it on its own layer so it doesn't shift or flicker while the page scrolls (iPad/iPhone Safari especially),
+   and size the page to the visible screen (100vh is taller than the visible area on phones when the browser toolbar shows) */
+.ticker{transform:translate3d(0,0,0);-webkit-transform:translate3d(0,0,0);will-change:transform;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+@supports (height:100dvh){ body{min-height:100dvh} }
