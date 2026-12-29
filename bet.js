@@ -910,10 +910,6 @@ $("bet-list").addEventListener("keydown", e => {
     e.preventDefault();
     postComment(e.target.closest(".bet-card").querySelector("[data-act=comment]"));
 });
-$("bet-list").addEventListener("change", e => {                       // a voided bet needs no amount
-    const k = e.target.closest(".payout-form select[name=kind]");
-    if (k) k.form.querySelector(".amt-wrap").hidden = k.value === "void";
-});
 const redrawNow = () => { renderBets.force = true; try { renderBets(); } finally { renderBets.force = false; } };
 $("bet-list").addEventListener("submit", e => {
     const f = e.target.closest(".payout-form");
@@ -921,11 +917,8 @@ $("bet-list").addEventListener("submit", e => {
     e.preventDefault();
     const raw = f.amt.value.trim(), amt = raw === "" ? NaN : Number(raw);
     try {
-        if (f.kind.value === "void") Store.setPayout(f.dataset.bet, "void", false);
-        else {
-            if (!Number.isFinite(amt)) throw new Error("Enter the amount you got back, like 45.50 (0 if nothing).");
-            Store.setPayout(f.dataset.bet, amt, true);
-        }
+        if (!Number.isFinite(amt)) throw new Error("Enter the amount you got back, like 45.50 (0 if nothing).");
+        Store.setPayout(f.dataset.bet, amt, f.kind.value === "cash");
         redrawNow();
     } catch (err) { f.querySelector(".cmt-err").textContent = err.message; }
 });
