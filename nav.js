@@ -2,6 +2,7 @@
 (function () {
     const g = Store.group().id, q = "?g=" + encodeURIComponent(g);
     const links = [
+        ["index.html", "Groups", false],
         ["feed.html", "Feed", true],
         ["dashboard.html", "Scores", true],
         ["bet.html", "Place Bet", true],
@@ -65,7 +66,7 @@
         sw.append(pills);
         switcher = sw;                                          // placed in the header's right-hand group below
     }
-    // group switcher: always there (the "Groups" menu link is gone), with a way to create or join another group
+    // group switcher: always there, with a shortcut to create or join another group
     const gsw = document.createElement("label");
     gsw.className = "sport-switch group-switch";
     const drawGroups = () => {
