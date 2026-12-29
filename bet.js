@@ -24,8 +24,14 @@ const THRESHOLDS = {
     rush_yds: [25, 50, 75, 100], rush_att: [10, 15, 20], rush_tds: [1, 2],
     rec_yds: [25, 50, 75, 100, 125], rec: [3, 4, 5, 6, 8], rec_tds: [1, 2],
     rr_yds: [50, 75, 100, 125], pr_yds: [250, 300, 350], td_any: [1, 2],
-    fg: [1, 2, 3], sacks: [1, 2], tackles: [5, 7, 10]
+    fg: [1, 2, 3], sacks: [1, 2], tackles: [5, 7, 10],
+    bk_pts: [10, 15, 20, 25, 30], bk_reb: [4, 6, 8, 10, 12], bk_ast: [3, 5, 7, 10], bk_3pm: [1, 2, 3, 4, 5], bk_stl: [1, 2, 3], bk_blk: [1, 2, 3],
+    bk_to: [2, 3, 4], bk_pra: [20, 25, 30, 35, 40], bk_pr: [15, 20, 25, 30], bk_pa: [15, 20, 25, 30], bk_ra: [8, 10, 12, 15],
+    hk_goals: [1, 2], hk_ast: [1, 2], hk_pts: [1, 2, 3], hk_sog: [2, 3, 4, 5], hk_hits: [2, 3, 4, 5], hk_blk: [1, 2, 3], hk_saves: [20, 25, 30],
+    bs_hits: [1, 2, 3], bs_hr: [1, 2], bs_rbi: [1, 2, 3], bs_runs: [1, 2], bs_bb: [1, 2], bs_so: [1, 2], bs_hrr: [2, 3, 4], bs_k: [4, 5, 6, 7, 8], bs_ha: [4, 5, 6], bs_er: [1, 2, 3], bs_bba: [1, 2, 3]
 };
+// leagues with player props (college is left out on purpose); first touchdown scorer is NFL only
+const PROP_LEAGUES = ["nfl", "nba", "nhl", "mlb"];
 
 /* ---------- Profiles ---------- */
 function renderProfiles() {
@@ -137,7 +143,7 @@ function legRow() {
                 <label>Team points, goals or runs <input type="number" step="0.5" min="0" class="f-line" placeholder="24.5"></label>`;
         } else if (kind === "prop") {
             const groups = {};
-            Live.STATS.forEach(s => (groups[s.group] ||= []).push([s.key, s.label]));
+            Live.statsFor(q(".f-league").value).forEach(s => (groups[s.group] ||= []).push([s.key, s.label]));
             box.innerHTML = `
                 <label>Team <select class="f-team">${teamOpts(true)}</select></label>
                 <label>Player <select class="f-player"><option value="">Loading players&hellip;</option></select></label>
@@ -332,7 +338,8 @@ function legRow() {
     }
     function suggestStat() {
         const o = q(".f-player").selectedOptions[0];
-        const s = DEFAULT_STAT[o?.dataset.pos];
+        const lg = q(".f-league").value;
+        const s = lg === "nfl" ? DEFAULT_STAT[o?.dataset.pos] : Live.defaultStat(lg, o?.dataset.pos);
         if (s) q(".f-stat").value = s;
     }
 
@@ -384,7 +391,7 @@ function legRow() {
             const p = st.players.find(x => nameHit(x.name, leg.player));
             if (!p) return "none";
             q(".f-player").value = p.id;
-            if (leg.stat && Live.statDef(leg.stat)) q(".f-stat").value = leg.stat; else suggestStat();
+            if (leg.stat && Live.statsFor(leg.league).some(x => x.key === leg.stat)) q(".f-stat").value = leg.stat; else suggestStat();
             q(".f-side").value = ["over", "under", "atleast"].includes(leg.side) ? leg.side : "over";
             syncAtLeast();
             setLine(leg.line);
@@ -458,7 +465,7 @@ function legRow() {
             };
         }
         if (kind === "firsttd") {
-            if (league !== "nfl") throw new Error("Player props are only available for the NFL.");
+            if (league !== "nfl") throw new Error("First touchdown bets are only available for the NFL.");
             const fid = q(".f-player").value;
             if (!fid) throw new Error("Select a player for the first touchdown bet.");
             const fp = st.players.find(x => x.id === fid);
@@ -466,7 +473,7 @@ function legRow() {
                 text: `${fp.name} to score the first touchdown (${g.label})` };
         }
         // prop
-        if (league !== "nfl") throw new Error("Player props are only available for the NFL.");
+        if (!PROP_LEAGUES.includes(league)) throw new Error("Player props aren't available for this league.");
         const pid = q(".f-player").value;
         if (!pid) throw new Error("Select a player for every prop.");
         needLine();
@@ -487,8 +494,8 @@ function legRow() {
     function syncKinds() {
         const sel = q(".f-kind"), cur = sel.value;
         const lg = q(".f-league").value, soccer = ["epl", "mls", "ucl", "wc"].includes(lg);
-        // props: NFL only. Match result and both-teams-to-score: soccer only (soccer uses the 3-way result, not a 2-way moneyline).
-        const allowed = KINDS.filter(([k]) => !(["prop", "firsttd"].includes(k) && lg !== "nfl") && !(["result", "btts"].includes(k) && !soccer) && !(k === "ml" && soccer));
+        // props: NFL, NBA, NHL and MLB. Match result and both-teams-to-score: soccer only (soccer uses the 3-way result, not a 2-way moneyline).
+        const allowed = KINDS.filter(([k]) => !((k === "prop" && !PROP_LEAGUES.includes(lg)) || (k === "firsttd" && lg !== "nfl")) && !(["result", "btts"].includes(k) && !soccer) && !(k === "ml" && soccer));
         sel.innerHTML = opts(allowed, allowed.some(([k]) => k === cur) ? cur : "spread");
     }
     q(".f-league").onchange = () => { syncKinds(); loadGames(); };

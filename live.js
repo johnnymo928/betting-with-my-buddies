@@ -7,7 +7,7 @@
    ============================================================ */
 const Live = (() => {
     const API = "https://site.api.espn.com/apis/site/v2/sports/";
-    // Spreads, moneylines and totals work for every league. Player props are NFL only.
+    // Spreads, moneylines and totals work for every league. Player props: NFL, NBA, NHL and MLB (not college).
     const LEAGUES = {
         nfl:   { sport: "football",   path: "nfl",              label: "NFL",   board: "nfl/scoreboard" },
         ncaaf: { sport: "football",   path: "college-football", label: "NCAAF", board: "college-football/scoreboard?groups=80&limit=100" },
@@ -63,7 +63,53 @@ const Live = (() => {
         { key: "sacks",     group: "Other",     label: "Sacks",            parts: [["defensive", "SACKS"]] },
         { key: "tackles",   group: "Other",     label: "Tackles",          parts: [["defensive", "TOT"]] }
     ];
-    const statDef = key => STATS.find(s => s.key === key);
+    /* Other sports. Category "*" matches the only box-score table (basketball); "skater" matches forwards, defensemen and skaters.
+       Baseball tables are told apart by type ("batting" / "pitching"). A value like "2-3" counts its first number when sub-index is 0. */
+    const BASKETBALL = [
+        { key: "bk_pts",  group: "Scoring",  label: "Points",           parts: [["*", "PTS"]] },
+        { key: "bk_reb",  group: "Scoring",  label: "Rebounds",         parts: [["*", "REB"]] },
+        { key: "bk_ast",  group: "Scoring",  label: "Assists",          parts: [["*", "AST"]] },
+        { key: "bk_3pm",  group: "Scoring",  label: "3-Pointers Made",  parts: [["*", "3PT", 0]] },
+        { key: "bk_stl",  group: "Other",    label: "Steals",           parts: [["*", "STL"]] },
+        { key: "bk_blk",  group: "Other",    label: "Blocks",           parts: [["*", "BLK"]] },
+        { key: "bk_to",   group: "Other",    label: "Turnovers",        parts: [["*", "TO"]] },
+        { key: "bk_pra",  group: "Combos",   label: "Pts+Reb+Ast",      parts: [["*", "PTS"], ["*", "REB"], ["*", "AST"]] },
+        { key: "bk_pr",   group: "Combos",   label: "Pts+Reb",          parts: [["*", "PTS"], ["*", "REB"]] },
+        { key: "bk_pa",   group: "Combos",   label: "Pts+Ast",          parts: [["*", "PTS"], ["*", "AST"]] },
+        { key: "bk_ra",   group: "Combos",   label: "Reb+Ast",          parts: [["*", "REB"], ["*", "AST"]] }
+    ];
+    const HOCKEY = [
+        { key: "hk_goals",  group: "Skaters", label: "Goals",         parts: [["skater", "G"]] },
+        { key: "hk_ast",    group: "Skaters", label: "Assists",       parts: [["skater", "A"]] },
+        { key: "hk_pts",    group: "Skaters", label: "Points (G+A)",  parts: [["skater", "G"], ["skater", "A"]] },
+        { key: "hk_sog",    group: "Skaters", label: "Shots on Goal", parts: [["skater", "S"]] },
+        { key: "hk_hits",   group: "Skaters", label: "Hits",          parts: [["skater", "HT"]] },
+        { key: "hk_blk",    group: "Skaters", label: "Blocked Shots", parts: [["skater", "BS"]] },
+        { key: "hk_saves",  group: "Goalies", label: "Saves",         parts: [["goalies", "SV"]] }
+    ];
+    const BASEBALL = [
+        { key: "bs_hits",  group: "Batters",  label: "Hits",          parts: [["batting", "H"]] },
+        { key: "bs_hr",    group: "Batters",  label: "Home Runs",     parts: [["batting", "HR"]] },
+        { key: "bs_rbi",   group: "Batters",  label: "RBIs",          parts: [["batting", "RBI"]] },
+        { key: "bs_runs",  group: "Batters",  label: "Runs",          parts: [["batting", "R"]] },
+        { key: "bs_bb",    group: "Batters",  label: "Walks",         parts: [["batting", "BB"]] },
+        { key: "bs_so",    group: "Batters",  label: "Strikeouts (batter)", parts: [["batting", "K"]] },
+        { key: "bs_hrr",   group: "Batters",  label: "Hits+Runs+RBIs", parts: [["batting", "H"], ["batting", "R"], ["batting", "RBI"]] },
+        { key: "bs_k",     group: "Pitchers", label: "Strikeouts (pitcher)", parts: [["pitching", "K"]] },
+        { key: "bs_ha",    group: "Pitchers", label: "Hits Allowed",  parts: [["pitching", "H"]] },
+        { key: "bs_er",    group: "Pitchers", label: "Earned Runs",   parts: [["pitching", "ER"]] },
+        { key: "bs_bba",   group: "Pitchers", label: "Walks Allowed", parts: [["pitching", "BB"]] }
+    ];
+    const PROP_SPORTS = { nfl: STATS, nba: BASKETBALL, nhl: HOCKEY, mlb: BASEBALL };
+    const propLeagues = Object.keys(PROP_SPORTS);
+    const statsFor = lg => PROP_SPORTS[lg] || [];
+    const ALL_STATS = [...STATS, ...BASKETBALL, ...HOCKEY, ...BASEBALL];
+    const statDef = key => ALL_STATS.find(s => s.key === key);
+    // sensible stat when a player is picked: by league and position
+    const defaultStat = (lg, pos) => lg === "nba" ? "bk_pts"
+        : lg === "nhl" ? (pos === "G" ? "hk_saves" : "hk_sog")
+        : lg === "mlb" ? (pos === "P" || pos === "SP" || pos === "RP" ? "bs_k" : "bs_hits")
+        : null;
 
     const cache = new Map();           // url -> { t, data }
     async function getJSON(url, ttl) {
@@ -110,13 +156,11 @@ const Live = (() => {
 
     async function roster(league, team) {
         const d = await getJSON(url(league, `${LEAGUES[league].path}/teams/${team.id}/roster`), 6 * 3600000);
-        const out = [];
+        const out = [], add = a => out.push({ id: String(a.id), name: a.displayName || a.fullName, pos: a.position?.abbreviation || "", team: team.abbr });
         (d.athletes || []).forEach(g => {
-            if (!["offense", "defense", "specialTeam"].includes(g.position)) return;
-            (g.items || []).forEach(a => out.push({
-                id: String(a.id), name: a.displayName || a.fullName,
-                pos: a.position?.abbreviation || "", team: team.abbr
-            }));
+            if (!g.items) return add(g);                                        // basketball: one flat list
+            if (LEAGUES[league].sport === "football" && !["offense", "defense", "specialTeam"].includes(g.position)) return;
+            g.items.forEach(add);                                               // football, hockey, baseball: grouped by position
         });
         return out;
     }
@@ -127,11 +171,13 @@ const Live = (() => {
         for (const team of box?.players || []) {
             for (const cat of team.statistics || []) {
                 const row = (cat.athletes || []).find(a => String(a.athlete?.id) === String(athleteId));
-                if (row) played = true;
+                if (row && !row.didNotPlay && row.stats?.length) played = true;      // a scratched or benched player has no line
+                const cn = cat.name || cat.type || "";
                 for (const [catName, label, sub] of def.parts) {
-                    if (cat.name !== catName || !row) continue;
+                    const hit = catName === "*" || cn === catName || (catName === "skater" && ["forwards", "defenses", "skaters"].includes(cn));
+                    if (!hit || !row || row.didNotPlay) continue;
                     const raw = row.stats?.[cat.labels.indexOf(label)];
-                    const n = parseFloat(sub === undefined ? raw : String(raw).split("/")[sub]);
+                    const n = parseFloat(sub === undefined ? raw : String(raw).split(/[\/-]/)[sub]);
                     if (Number.isFinite(n)) total += n;
                 }
             }
@@ -273,5 +319,5 @@ const Live = (() => {
         return targets.length;
     }
 
-    return { LEAGUES, STATS, statDef, games, roster, refresh, progress, gradePick, getJSON, url, events };
+    return { LEAGUES, STATS, statsFor, propLeagues, defaultStat, statDef, games, roster, refresh, progress, gradePick, getJSON, url, events };
 })();
