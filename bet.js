@@ -348,7 +348,7 @@ function legRow() {
     row.applyImport = async leg => {
         await row.ready;                                    // the row's own first game load must not overwrite what we set
         if (!leg.league || !leg.kind) return "none";
-        if (leg.kind === "prop" && leg.league !== "nfl") return "none";
+        if (leg.kind === "prop" && !PROP_LEAGUES.includes(leg.league)) return "none";
         q(".f-league").value = leg.league;
         syncKinds();
         await loadGames();
@@ -636,7 +636,8 @@ async function readOne(file) {
         body: JSON.stringify({ secret: SHEET_SECRET, action: "parseSlip", image, mediaType: "image/jpeg" })
     });
     const r = await res.json();
-    return r.ok ? { slip: r.slip } : { error: r.error };
+    if (!r.ok) console.warn("parseSlip failed", r.error, r.detail || "");
+    return r.ok ? { slip: r.slip } : { error: r.error, detail: r.detail };
 }
 async function importSlips(files, { add = false } = {}) {
     files = [...files].filter(f => f.type.startsWith("image/")).slice(0, 6);

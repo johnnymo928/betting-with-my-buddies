@@ -443,7 +443,10 @@ const SLIP_MODEL = "claude-sonnet-5-5";
 const SLIP_MAX_PER_HOUR = 40;
 const SLIP_MAX_BASE64 = 6 * 1024 * 1024;     // the site shrinks images well below this
 const SLIP_STATS = ["pass_yds", "pass_tds", "pass_cmp", "pass_att", "ints", "rush_yds", "rush_att", "rush_tds",
-  "rec_yds", "rec", "rec_tds", "rr_yds", "pr_yds", "td_any", "fg", "sacks", "tackles"];
+  "rec_yds", "rec", "rec_tds", "rr_yds", "pr_yds", "td_any", "fg", "sacks", "tackles",
+  "bk_pts", "bk_reb", "bk_ast", "bk_3pm", "bk_stl", "bk_blk", "bk_to", "bk_pra", "bk_pr", "bk_pa", "bk_ra",
+  "hk_goals", "hk_ast", "hk_pts", "hk_sog", "hk_hits", "hk_blk", "hk_saves",
+  "bs_hits", "bs_hr", "bs_rbi", "bs_runs", "bs_bb", "bs_so", "bs_hrr", "bs_k", "bs_ha", "bs_er", "bs_bba"];
 
 const SLIP_TOOL = {
   name: "record_bet",
@@ -467,7 +470,7 @@ const SLIP_TOOL = {
             team: { type: "string", description: "The team picked (spread, ml, teamtotal). For a prop, the player's team if shown. Empty otherwise." },
             opponent: { type: "string", description: "The other team in the game if shown, else empty. For a game total, put the two teams in team and opponent." },
             player: { type: "string", description: "Player name for a prop, else empty" },
-            stat: { type: "string", enum: SLIP_STATS.concat(["other", ""]), description: "Stat for a prop. pass_yds passing yards, pass_tds passing TDs, pass_cmp completions, pass_att attempts, ints interceptions thrown, rush_yds, rush_att, rush_tds, rec_yds, rec receptions, rec_tds, rr_yds rush+rec yards, pr_yds pass+rush yards, td_any rush+rec TDs, fg field goals made, sacks, tackles. other if it is not one of these (e.g. anytime TD)." },
+            stat: { type: "string", enum: SLIP_STATS.concat(["other", ""]), description: "Stat for a prop. pass_yds passing yards, pass_tds passing TDs, pass_cmp completions, pass_att attempts, ints interceptions thrown, rush_yds, rush_att, rush_tds, rec_yds, rec receptions, rec_tds, rr_yds rush+rec yards, pr_yds pass+rush yards, td_any rush+rec TDs, fg field goals made, sacks, tackles. NBA: bk_pts points, bk_reb rebounds, bk_ast assists, bk_3pm threes made, bk_stl steals, bk_blk blocks, bk_to turnovers, bk_pra points+rebounds+assists, bk_pr points+rebounds, bk_pa points+assists, bk_ra rebounds+assists. NHL: hk_goals, hk_ast assists, hk_pts points, hk_sog shots on goal, hk_hits, hk_blk blocked shots, hk_saves goalie saves. MLB batters: bs_hits, bs_hr home runs, bs_rbi, bs_runs, bs_bb walks, bs_so strikeouts, bs_hrr hits+runs+RBIs; MLB pitchers: bs_k strikeouts, bs_ha hits allowed, bs_er earned runs, bs_bba walks allowed. other if it is not one of these (e.g. anytime TD)." },
             side: { type: "string", enum: ["over", "under", "atleast", ""], description: "over/under for totals and props. atleast for 'X+' style props (e.g. 50+ receiving yards). Empty for spread and ml." },
             line: { type: ["number", "null"], description: "Spread (negative for the favorite, as shown), total, or prop line. For atleast, the X in 'X+'. null for ml." },
             description: { type: "string", description: "The selection exactly as printed on the slip, one line" }
