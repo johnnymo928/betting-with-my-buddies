@@ -186,7 +186,7 @@ const Store = (() => {
     // payoutX = what the sportsbook actually paid, as a multiple of the stake (cash out, or a payout cut by a voided leg).
     // When it is set the bet is settled at that amount; it is a ratio so a private stake is never revealed.
     const betStatus = bet => {
-        if (typeof bet.payoutX === "number") return bet.payoutX >= 1 ? "won" : "lost";
+        if (typeof bet.payoutX === "number") return bet.payoutX === 1 ? "void" : bet.payoutX > 1 ? "won" : "lost";     // exactly the stake back = a voided bet
         const live = bet.legs.filter(l => l.status !== "void");            // a voided leg drops out: the rest decide the bet
         if (live.some(l => l.status === "lost")) return "lost";
         if (live.length && live.every(l => l.status === "won")) return "won";
@@ -293,6 +293,7 @@ const Store = (() => {
         if (!b || !canGrade(b)) return;
         let patch;
         if (amount == null) patch = { payoutX: null, cashedOut: false };
+        else if (amount === "void") patch = { payoutX: 1, cashedOut: false };                     // the whole bet was voided: stake refunded, no win or loss
         else {
             if (!(b.stake > 0)) throw new Error("This bet's stake isn't visible to you, so the payout can't be set.");
             if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter the amount you got back, like 45.50 (0 if nothing).");

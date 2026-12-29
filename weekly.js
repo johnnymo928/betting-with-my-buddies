@@ -30,7 +30,7 @@
         const t = b.legs.map(l => l.settledAt).filter(Boolean);
         return t.length === b.legs.length ? Math.max(...t) : b.createdAt;
     }
-    const settled = () => Store.bets().filter(b => betStatus(b) !== "pending").map(b => ({ b, at: decidedAt(b) }));
+    const settled = () => Store.bets().filter(b => ["won", "lost"].includes(betStatus(b))).map(b => ({ b, at: decidedAt(b) }));
 
     /* ---------- the week picker ---------- */
     function windowOf(value, items) {

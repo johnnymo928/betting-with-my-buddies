@@ -1034,3 +1034,14 @@ footer.fine .legal-links{margin-top:8px}
 .u-row:hover{border-color:var(--green)}
 .u-row-r{text-align:right;font-size:12px;white-space:nowrap}
 body.modal-open{overflow:hidden}
+
+/* Scores page: the group menu sits under the QR code (the QR only shows on wider screens; otherwise it stays in the header) */
+@media (min-width:861px){
+    .topbar.has-qr{min-height:156px}
+    .topbar.has-qr .group-switch{position:absolute;right:0;top:114px;z-index:2}
+}
+body.tv .topbar.has-qr{min-height:240px}
+body.tv .topbar.has-qr .group-switch{top:184px}
+.status-pill.void{background:rgba(148,163,184,.18);color:var(--muted)}
+.bet-card.void{opacity:.8}
+.dot.void{background:var(--line);color:var(--muted)}

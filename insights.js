@@ -5,7 +5,8 @@ const sgn = n => (n > 0 ? "pos" : n < 0 ? "neg" : "");
 
 /* ---------- Stats for a list of bets ---------- */
 function stats(bets) {
-    const settled = bets.filter(b => betStatus(b) !== "pending");
+    const decided = b => ["won", "lost"].includes(betStatus(b));            // voided bets are neither
+    const settled = bets.filter(decided);
     const won = settled.filter(b => betStatus(b) === "won");
     const lost = settled.filter(b => betStatus(b) === "lost");
     // Private bets count in records and hit rates but never in dollar figures.
@@ -15,8 +16,8 @@ function stats(bets) {
     const profit = open.reduce((s, b) => s + betProfit(b), 0);
 
     const parlays = bets.filter(b => b.type === "parlay");
-    const parlaysSettled = parlays.filter(b => betStatus(b) !== "pending");
-    const legs = parlays.flatMap(b => b.legs).filter(l => l.status !== "pending");
+    const parlaysSettled = parlays.filter(decided);
+    const legs = parlays.flatMap(b => b.legs).filter(l => l.status === "won" || l.status === "lost");
     const legsHit = legs.filter(l => l.status === "won").length;
 
     // oldest -> newest for streaks
@@ -117,7 +118,7 @@ function render() {
     /* Results by sportsbook (private bets count in the record but not in dollars) */
     $("books").closest("section").hidden = !Odds.enabled;       // hidden while odds are off
     const byBook = {};
-    mine.filter(b => betStatus(b) !== "pending").forEach(b => {
+    mine.filter(b => ["won", "lost"].includes(betStatus(b))).forEach(b => {
         const k = b.book ? Odds.bookLabel(b.book) : "Not specified";
         const g = byBook[k] ||= { won: 0, lost: 0, profit: 0, staked: 0 };
         betStatus(b) === "won" ? g.won++ : g.lost++;
@@ -159,7 +160,7 @@ function bar(label, n, d, cls) {
 function notes(bets, s) {
     const out = [];
     if (s.won + s.lost >= 3) {
-        const singles = bets.filter(b => b.type === "single" && betStatus(b) !== "pending");
+        const singles = bets.filter(b => b.type === "single" && ["won", "lost"].includes(betStatus(b)));
         const sw = singles.filter(b => betStatus(b) === "won").length;
         const pw = s.parlayWon, pl = s.parlayLost;
         if (singles.length && pw + pl) {

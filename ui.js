@@ -6,6 +6,7 @@ const UI = (() => {
     function betCard(bet, { editable = false, canVoid = false, canCopy = false } = {}) {
         const p = profile(bet.profileId);
         const status = betStatus(bet);
+        const wholeVoid = status === "void";
         const hit = bet.legs.filter(l => l.status === "won").length;
         const settledX = typeof bet.payoutX === "number";
         const payout = bet.stake * multiplier(bet.odds);
@@ -65,20 +66,22 @@ const UI = (() => {
         // what the sportsbook really paid (cash out, or a payout changed by a voided leg), set by the author or an admin
         const canPay = editable && Store.canGrade(bet) && bet.stake > 0;
         const paidLine = settledX && bet.stake > 0
-            ? `<div class="payout-note">${bet.cashedOut ? "Cashed out" : "Paid"} ${money(bet.stake * bet.payoutX)} instead of the full ${money(bet.stake * (1 + multiplier(bet.odds)))}.` +
+            ? `<div class="payout-note">${wholeVoid ? "Bet voided: the stake was refunded." : (bet.cashedOut ? "Cashed out" : "Paid") + " " + money(bet.stake * bet.payoutX) + " instead of the full " + money(bet.stake * (1 + multiplier(bet.odds))) + "."}` +
               (canPay ? ` <button type="button" class="linkish" data-act="payout-edit" data-bet="${bet.id}">Edit</button> <button type="button" class="linkish" data-act="payout-clear" data-bet="${bet.id}">Remove</button>` : "") + `</div>`
-            : settledX ? `<div class="payout-note">${bet.cashedOut ? "Cashed out early." : "Paid a different amount."}</div>`
-            : canPay ? `<div class="payout-note"><button type="button" class="linkish" data-act="payout-edit" data-bet="${bet.id}">Cashed out or paid a different amount?</button></div>` : "";
-        const payForm = canPay ? `
+            : settledX ? `<div class="payout-note">${wholeVoid ? "Bet voided: the stake was refunded." : bet.cashedOut ? "Cashed out early." : "Paid a different amount."}</div>`
+            : canPay ? `<div class="payout-note"><button type="button" class="linkish" data-act="payout-edit" data-bet="${bet.id}">Cash out or void this bet?</button></div>` : "";
+        const canPayAny = editable && Store.canGrade(bet);
+        const payForm = canPayAny ? `
             <form class="payout-form" data-bet="${bet.id}" hidden>
-                <label>Type <select name="kind"><option value="cash">Cashed out early</option><option value="adj">Paid a different amount (e.g. voided leg)</option></select></label>
-                <label>Money you got back <input name="amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="45.50" value="${settledX ? (bet.stake * bet.payoutX).toFixed(2) : ""}"></label>
+                <label>What happened <select name="kind"><option value="cash" ${wholeVoid ? "" : "selected"}>Cash out</option><option value="void" ${wholeVoid ? "selected" : ""}>Voided bet (stake refunded)</option></select></label>
+                <label class="amt-wrap" ${wholeVoid ? "hidden" : ""}>Money you got back <input name="amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="45.50" value="${settledX && !wholeVoid && bet.stake > 0 ? (bet.stake * bet.payoutX).toFixed(2) : ""}"></label>
                 <div class="row"><button class="btn sm" type="submit">Save</button> <button class="btn ghost sm" type="button" data-act="payout-cancel">Cancel</button></div>
-                <p class="muted payout-hint">Enter the total returned, stake included. Use 0 if you got nothing back. The bet is then settled at that amount.</p>
+                <p class="muted payout-hint">Cash out: enter the total you got back, stake included. Voided bet: the stake is refunded and it counts as neither a win nor a loss.</p>
                 <div class="cmt-err" role="alert"></div>
             </form>` : "";
 
-        const result = bet.private ? `<span class="status-word ${status}">${status === "pending" ? "Stake hidden" : status === "won" ? "Won" : "Lost"}</span>`
+        const result = wholeVoid ? `<span class="muted">Voided \u00b7 stake refunded</span>`
+            : bet.private ? `<span class="status-word ${status}">${status === "pending" ? "Stake hidden" : status === "won" ? "Won" : "Lost"}</span>`
             : status === "won" ?`<b class="pos">+${money(betProfit(bet))}</b>`
             : status === "lost" ? `<b class="neg">${money(betProfit(bet))}</b>`
             : `<span>To win ${money(payout)}</span>`;
