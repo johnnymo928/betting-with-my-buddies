@@ -50,29 +50,65 @@ async function loadExtras() {
 
 const when = t => { const ms = t?.toMillis ? t.toMillis() : t; return ms ? new Date(ms).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "-"; };
 
+let groupPick = null;
+const gMatch = (g, q) => !q || (g.name + " " + (owners[g.ownerUid] || "")).toLowerCase().includes(q);
+const gSort = (a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1) || a.name.localeCompare(b.name);
 function draw() {
-    const q = $("q").value.trim().toLowerCase(), st = $("status-filter").value;
-    const list = groups
-        .filter(g => (!st || g.status === st) && (!q || (g.name + " " + (owners[g.ownerUid] || "")).toLowerCase().includes(q)))
-        .sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1) || a.name.localeCompare(b.name));
-    $("count").textContent = `${list.length} of ${groups.length}`;
-    $("list").innerHTML = list.map(g => {
-        const c = counts[g.id];
-        return `<div class="group-card" data-id="${esc(g.id)}">
-            <div><strong>${esc(g.name)}</strong> <span class="badge ${g.status === "active" ? "pre" : ""}">${esc(g.status)}</span>
-                ${g.status === "deleted" ? `<span class="muted">by ${esc(g.deletedBy || "?")} on ${esc(when(g.deletedAt))}</span>` : ""}</div>
-            <div class="muted">Owner: ${esc(owners[g.ownerUid] || "…")} &middot; ${c ? `${c.members} members &middot; ${c.bets} bets` : "…"} &middot; created ${esc(when(g.createdAt))}</div>
-            <div class="row-btns">
-                ${g.status === "active" ? `<button class="btn" data-act="suspend">Suspend</button><button class="btn danger" data-act="delete">Delete</button>` : ""}
-                ${g.status === "suspended" ? `<button class="btn primary" data-act="restore">Restore</button><button class="btn danger" data-act="delete">Delete</button>` : ""}
-                ${g.status === "deleted" ? `<button class="btn primary" data-act="restore">Restore</button>` : ""}
-            </div></div>`;
-    }).join("") || `<p class="empty">No groups match.</p>`;
+    const q = $("q").value.trim().toLowerCase();
+    $("count").textContent = groups.length ? `${groups.length} total` : "";
+    if (!q) $("list").innerHTML = "";
+    else {
+        const list = groups.filter(g => gMatch(g, q)).sort(gSort).slice(0, 10);
+        $("list").innerHTML = list.map(g => `<button type="button" class="group-card u-hit" data-g="${esc(g.id)}"><strong>${esc(g.name)}</strong> <span class="badge ${g.status === "active" ? "pre" : ""}">${esc(g.status)}</span> <span class="muted">${esc(owners[g.ownerUid] || "")}</span></button>`).join("")
+            || '<p class="empty">No groups match.</p>';
+    }
+    showGroup(groupPick);                                              // keep the open record in step with live changes
 }
-$("q").oninput = draw;
-$("status-filter").onchange = draw;
+function showGroup(id) {
+    groupPick = id;
+    const g = groups.find(x => x.id === id);
+    if (!g) { $("g-record").innerHTML = ""; return; }
+    const c = counts[g.id];
+    $("g-record").innerHTML = `<div class="group-card u-record" data-id="${esc(g.id)}">
+        <div><strong>${esc(g.name)}</strong> <span class="badge ${g.status === "active" ? "pre" : ""}">${esc(g.status)}</span>
+            ${g.status === "deleted" ? `<span class="muted">by ${esc(g.deletedBy || "?")} on ${esc(when(g.deletedAt))}</span>` : ""}</div>
+        <div class="muted">Owner: ${esc(owners[g.ownerUid] || "…")}</div>
+        <div class="muted">${c ? `${c.members} members &middot; ${c.bets} bets` : "…"} &middot; created ${esc(when(g.createdAt))}</div>
+        <div class="muted">Group ID: <code>${esc(g.id)}</code></div>
+        <div class="row-btns">
+            ${g.status === "active" ? `<button class="btn" data-act="suspend">Suspend</button><button class="btn danger" data-act="delete">Delete</button>` : ""}
+            ${g.status === "suspended" ? `<button class="btn primary" data-act="restore">Restore</button><button class="btn danger" data-act="delete">Delete</button>` : ""}
+            ${g.status === "deleted" ? `<button class="btn primary" data-act="restore">Restore</button>` : ""}
+        </div></div>`;
+}
+$("q").oninput = () => { groupPick = null; $("g-record").innerHTML = ""; draw(); };
+$("list").onclick = e => { const b = e.target.closest("button[data-g]"); if (b) showGroup(b.dataset.g); };
 
-$("list").onclick = async e => {
+/* a scrollable list of every group, in a pop-up; picking one opens its record above */
+function drawGModal() {
+    const q = $("g-modal-q").value.trim().toLowerCase(), st = $("g-modal-status").value;
+    const list = groups.filter(g => (!st || g.status === st) && gMatch(g, q)).sort(gSort);
+    $("g-modal-count").textContent = `(${list.length}${q || st ? " of " + groups.length : ""})`;
+    $("g-modal-list").innerHTML = list.map(g => {
+        const c = counts[g.id];
+        return `<button type="button" class="u-row" data-g="${esc(g.id)}">
+            <span><strong>${esc(g.name)}</strong> <span class="badge ${g.status === "active" ? "pre" : ""}">${esc(g.status)}</span><br><span class="muted">${esc(owners[g.ownerUid] || "…")}</span></span>
+            <span class="muted u-row-r">${esc(when(g.createdAt))}<br>${c ? c.members + " members" : "…"}</span></button>`;
+    }).join("") || '<p class="empty">No groups match.</p>';
+}
+const closeGModal = () => { $("g-modal").hidden = true; document.body.classList.remove("modal-open"); };
+$("g-all").onclick = () => { $("g-modal-q").value = ""; $("g-modal-status").value = ""; drawGModal(); $("g-modal").hidden = false; document.body.classList.add("modal-open"); $("g-modal-q").focus(); };
+$("g-modal-q").oninput = drawGModal; $("g-modal-status").onchange = drawGModal;
+$("g-modal-close").onclick = closeGModal;
+$("g-modal").onclick = e => { if (e.target === $("g-modal")) closeGModal(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("g-modal").hidden) closeGModal(); });
+$("g-modal-list").onclick = e => {
+    const b = e.target.closest("button[data-g]"); if (!b) return;
+    closeGModal(); $("q").value = ""; draw(); showGroup(b.dataset.g);
+    $("g-record").scrollIntoView({ behavior: "smooth", block: "center" });
+};
+
+$("g-record").onclick = async e => {
     const b = e.target.closest("button[data-act]"); if (!b) return;
     const id = b.closest(".group-card").dataset.id, g = groups.find(x => x.id === id), act = b.dataset.act;
     fail("");

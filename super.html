@@ -12,13 +12,13 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Bettin Buds">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <script src="pwa.js?v=20261229j" defer></script>
-    <script src="viewport-fit.js?v=20261229j"></script>
+    <script src="pwa.js?v=20261229k" defer></script>
+    <script src="viewport-fit.js?v=20261229k"></script>
     <title>Superadmin - Bettin with Buddies</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261229j">
+    <link rel="stylesheet" href="style.css?v=20261229k">
 </head>
 <body>
 <header class="topbar">
@@ -98,21 +98,34 @@
     </div>
 
     <section class="panel" id="groups-panel" hidden>
-        <div class="panel-head"><h2><span class="tag tag-gold">ALL GROUPS</span> <span id="count"></span></h2></div>
+        <div class="panel-head"><h2><span class="tag tag-gold">ALL GROUPS</span> <span id="count"></span></h2>
+            <span class="page-info"><button class="btn" id="g-all" type="button">View all groups</button></span></div>
         <div class="form inline">
-            <input type="search" id="q" placeholder="Search by group or owner" aria-label="Search groups">
-            <select id="status-filter" aria-label="Filter by status">
-                <option value="">All</option><option value="active">Active</option>
-                <option value="suspended">Suspended</option><option value="deleted">Deleted</option>
-            </select>
+            <input type="search" id="q" placeholder="Search by group or owner" aria-label="Search groups" autocomplete="off">
         </div>
         <p class="hint">Suspend blocks a group's members without deleting anything. Delete hides the group right away. A group you delete is not restored when its owner signs back in: only you can bring it back here. Permanent removal after 30 days will come with the cleanup job.</p>
         <div class="group-list" id="list"></div>
+        <div id="g-record"></div>
     </section>
+
+    <div class="u-modal" id="g-modal" hidden role="dialog" aria-modal="true" aria-labelledby="g-modal-title">
+        <div class="u-modal-box">
+            <div class="panel-head"><h2 id="g-modal-title">All groups <span id="g-modal-count" class="muted"></span></h2>
+                <span class="page-info"><button class="btn ghost" id="g-modal-close" type="button">Close</button></span></div>
+            <div class="form inline">
+                <input type="search" id="g-modal-q" placeholder="Filter by group or owner" aria-label="Filter groups" autocomplete="off">
+                <select id="g-modal-status" aria-label="Filter by status">
+                    <option value="">All</option><option value="active">Active</option>
+                    <option value="suspended">Suspended</option><option value="deleted">Deleted</option>
+                </select>
+            </div>
+            <div class="u-modal-list" id="g-modal-list"></div>
+        </div>
+    </div>
 </main>
 
-<script src="firebase-config.js?v=20261229j"></script>
-<script src="bracket-core.js?v=20261229j"></script>
-<script type="module" src="super.js?v=20261229j"></script>
+<script src="firebase-config.js?v=20261229k"></script>
+<script src="bracket-core.js?v=20261229k"></script>
+<script type="module" src="super.js?v=20261229k"></script>
 </body>
 </html>
