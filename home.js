@@ -114,6 +114,12 @@ onAuthStateChanged(auth, async u => {
     try {
         const prof = await ensureUserDoc(u);
         userName = prof.displayName;
+        if (prof.suspended === true) {                                   // locked out by the rules too; say why instead of showing empty lists
+            ["groups-panel", "create-panel", "global-panel"].forEach(id => show(id, false));
+            if (!$("susp-msg")) { const p = document.createElement("p"); p.id = "susp-msg"; p.className = "form-error"; p.setAttribute("role", "alert"); p.textContent = "Your account is suspended. Contact the site admin if you think this is a mistake."; $("groups-panel").before(p); }
+            $("acct-name").textContent = userName;
+            return;
+        }
     } catch (e) { userName = u.displayName || u.email; }
     $("acct-name").textContent = userName;
     u.getIdTokenResult().then(t => { $("super-link").hidden = t.claims.superadmin !== true; }).catch(() => {});

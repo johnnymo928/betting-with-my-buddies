@@ -3,7 +3,7 @@
 import { auth, db, esc } from "./fb.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
-    collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, getCountFromServer, serverTimestamp, Timestamp,
+    collection, getDocs, writeBatch, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, getCountFromServer, serverTimestamp, Timestamp,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
@@ -101,8 +101,8 @@ async function loadUsers() {
         const us = await getDocs(collection(db, "users"));
         users = await Promise.all(us.docs.map(async d => {
             const g = await getDocs(collection(db, "users", d.id, "memberships")).catch(() => ({ docs: [] }));
-            return { id: d.id, name: d.data().displayName || "", email: d.data().email || "", at: d.data().createdAt,
-                groups: g.docs.map(x => ({ name: x.data().groupName || "Group", role: x.data().role || "member" })).sort((p, q) => p.name.localeCompare(q.name)) };
+            return { id: d.id, name: d.data().displayName || "", email: d.data().email || "", at: d.data().createdAt, suspended: d.data().suspended === true,
+                groups: g.docs.map(x => ({ gid: x.id, name: x.data().groupName || "Group", role: x.data().role || "member" })).sort((p, q) => p.name.localeCompare(q.name)) };
         }));
         drawUsers();
     } catch (e) { console.error(e); $("u-count").textContent = ""; fail("Couldn't load users: " + (e.code || e.message)); }
@@ -114,21 +114,74 @@ function drawUsers() {
     if (!q) { $("u-list").innerHTML = ""; if (!userPick) $("u-record").innerHTML = ""; return; }
     const list = users.filter(u => (u.name + " " + u.email + " " + u.groups.map(g => g.name).join(" ")).toLowerCase().includes(q))
         .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 10);
-    $("u-list").innerHTML = list.map(u => `<button type="button" class="group-card u-hit" data-u="${esc(u.id)}"><strong>${esc(u.name || "(no name)")}</strong> <span class="muted">${esc(u.email)}</span></button>`).join("")
+    $("u-list").innerHTML = list.map(u => `<button type="button" class="group-card u-hit" data-u="${esc(u.id)}"><strong>${esc(u.name || "(no name)")}</strong> <span class="muted">${esc(u.email)}</span>${u.suspended ? ' <span class="badge">suspended</span>' : ""}</button>`).join("")
         || '<p class="empty">No one matches.</p>';
 }
 function showUser(id) {
     const u = users.find(x => x.id === id); userPick = id;
-    $("u-record").innerHTML = u ? `<div class="group-card u-record">
-        <div><strong>${esc(u.name || "(no name)")}</strong></div>
+    const mine = new Set((u?.groups || []).map(g => g.gid));
+    const open = groups.filter(g => g.status === "active" && !mine.has(g.id)).sort((a, b) => a.name.localeCompare(b.name));
+    $("u-record").innerHTML = u ? `<div class="group-card u-record" data-u="${esc(u.id)}">
+        <div><strong>${esc(u.name || "(no name)")}</strong>${u.suspended ? ' <span class="badge">suspended</span>' : ""}</div>
         <div class="muted">Email: ${esc(u.email || "-")}</div>
         <div class="muted">Signed up: ${esc(when(u.at))}</div>
         <div class="muted">User ID: <code>${esc(u.id)}</code></div>
-        <div class="muted">Groups: ${u.groups.length ? u.groups.map(g => esc(g.name) + " (" + esc(g.role) + ")").join(", ") : "none"}</div></div>` : "";
+        <div class="muted">Groups: ${u.groups.length ? u.groups.map(g => esc(g.name) + " (" + esc(g.role) + ")").join(", ") : "none"}</div>
+        <div class="row-btns u-add">
+            <select id="u-add-group" aria-label="Group to add them to">${open.length ? open.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("") : '<option value="">No other active groups</option>'}</select>
+            <select id="u-add-role" aria-label="Role"><option value="member">Member</option><option value="admin">Admin</option></select>
+            <button class="btn" type="button" data-uact="add" ${open.length ? "" : "disabled"}>Add to group</button>
+            <button class="btn ${u.suspended ? "primary" : "danger"}" type="button" data-uact="suspend">${u.suspended ? "Restore account" : "Suspend account"}</button>
+        </div>
+        <p class="hint">Suspending locks them out of every group right away, and nothing is deleted. Restore brings it all back.</p>
+        <div class="form-error" id="u-error" role="alert"></div></div>` : "";
 }
+$("u-record").onclick = async e => {
+    const b = e.target.closest("button[data-uact]"); if (!b) return;
+    const id = b.closest("[data-u]").dataset.u, u = users.find(x => x.id === id), err = $("u-error"); err.textContent = "";
+    try {
+        if (b.dataset.uact === "suspend") {
+            if (id === auth.currentUser?.uid) { err.textContent = "You can't suspend your own account."; return; }
+            const on = !u.suspended;
+            if (on && !confirm(`Suspend ${u.name || u.email}? They lose access to every group until you restore them.`)) return;
+            await updateDoc(doc(db, "users", id), { suspended: on, suspendedAt: on ? serverTimestamp() : null });
+            u.suspended = on;
+        } else if (b.dataset.uact === "add") {
+            const gid = $("u-add-group").value, role = $("u-add-role").value, g = groups.find(x => x.id === gid);
+            if (!g) return;
+            const w = writeBatch(db);
+            w.set(doc(db, "groups", gid, "members", id), { role, profileName: (u.name || "Member").slice(0, 40), joinedAt: serverTimestamp() });
+            w.set(doc(db, "users", id, "memberships", gid), { role, groupName: g.name, joinedAt: serverTimestamp() });
+            await w.commit();
+            u.groups = [...u.groups, { gid, name: g.name, role }].sort((p, q) => p.name.localeCompare(q.name));
+        }
+        showUser(id); drawUsers();
+    } catch (er) { console.error(er); err.textContent = "That didn't go through: " + (er.code || er.message); }
+};
 $("u-list").onclick = e => { const b = e.target.closest("button[data-u]"); if (b) showUser(b.dataset.u); };
 $("u-q").oninput = () => { userPick = null; $("u-record").innerHTML = ""; drawUsers(); };
 $("u-refresh").onclick = loadUsers;
+
+/* a scrollable list of everyone, in a pop-up; picking a name opens their record above */
+function drawModal() {
+    const q = $("u-modal-q").value.trim().toLowerCase();
+    const list = users.filter(u => !q || (u.name + " " + u.email).toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    $("u-modal-count").textContent = `(${list.length}${q ? " of " + users.length : ""})`;
+    $("u-modal-list").innerHTML = list.map(u => `<button type="button" class="u-row" data-u="${esc(u.id)}">
+        <span><strong>${esc(u.name || "(no name)")}</strong>${u.suspended ? ' <span class="badge">suspended</span>' : ""}<br><span class="muted">${esc(u.email)}</span></span>
+        <span class="muted u-row-r">${esc(when(u.at))}<br>${u.groups.length} group${u.groups.length === 1 ? "" : "s"}</span></button>`).join("") || '<p class="empty">No one matches.</p>';
+}
+const closeModal = () => { $("u-modal").hidden = true; document.body.classList.remove("modal-open"); };
+$("u-all").onclick = () => { $("u-modal-q").value = ""; drawModal(); $("u-modal").hidden = false; document.body.classList.add("modal-open"); $("u-modal-q").focus(); };
+$("u-modal-q").oninput = drawModal;
+$("u-modal-close").onclick = closeModal;
+$("u-modal").onclick = e => { if (e.target === $("u-modal")) closeModal(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("u-modal").hidden) closeModal(); });
+$("u-modal-list").onclick = e => {
+    const b = e.target.closest("button[data-u]"); if (!b) return;
+    closeModal(); $("u-q").value = ""; drawUsers(); showUser(b.dataset.u);
+    $("u-record").scrollIntoView({ behavior: "smooth", block: "center" });
+};
 
 /* ---------- tournament brackets (built here once, pulled by groups) ---------- */
 let tours = [], editId = null, resId = null, resTab = 0;

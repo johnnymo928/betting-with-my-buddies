@@ -639,7 +639,10 @@ const Store = (() => {
         uidNow = user.uid;
 
         const mem = await F.getDoc(F.doc(F.db, "groups", gid, "members", uidNow)).catch(() => null);
-        if (!mem || !mem.exists()) return goHome("You're not a member of that group.");
+        if (!mem || !mem.exists()) {
+            const su = await F.getDoc(F.doc(F.db, "users", uidNow)).catch(() => null);        // a suspended account is locked out by the rules
+            return goHome(su?.exists() && su.data().suspended === true ? "Your account is suspended. Contact the site admin." : "You're not a member of that group.");
+        }
         role = mem.data().role;
         localStorage.setItem("bwmb.group", gid);
 

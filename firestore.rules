@@ -14,7 +14,9 @@ service cloud.firestore {
     function groupPath(gid) { return /databases/$(database)/documents/groups/$(gid); }
     function memberPath(gid, u) { return /databases/$(database)/documents/groups/$(gid)/members/$(u); }
 
-    function isMember(gid) { return signedIn() && exists(memberPath(gid, uid())); }
+    // A suspended account (users/{uid}.suspended, set only by the superadmin) loses access to every group: isMember() is the gate.
+    function suspended() { return exists(/databases/$(database)/documents/users/$(uid())) && get(/databases/$(database)/documents/users/$(uid())).data.get('suspended', false) == true; }
+    function isMember(gid) { return signedIn() && exists(memberPath(gid, uid())) && !suspended(); }
     function roleOf(gid) { return get(memberPath(gid, uid())).data.role; }
     function isAdmin(gid) { return isMember(gid) && roleOf(gid) in ['owner', 'admin']; }
     function isOwner(gid) { return isMember(gid) && roleOf(gid) == 'owner'; }
@@ -50,11 +52,13 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 40
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.shareDefault is bool;
-      allow update: if signedIn() && uid() == u
+      allow update: if (signedIn() && uid() == u
         && only(['displayName', 'shareDefault'])
         && request.resource.data.displayName is string
         && request.resource.data.displayName.size() > 0
-        && request.resource.data.displayName.size() <= 40;
+        && request.resource.data.displayName.size() <= 40)
+        // the superadmin suspends or restores an account
+        || (isSuper() && only(['suspended', 'suspendedAt']) && request.resource.data.suspended is bool);
       allow delete: if isSuper() || (signedIn() && uid() == u);       // delete my account (account.html)
 
       // Devices that get push notifications for you (one per browser/phone). Only you; the sender uses the Admin SDK.
@@ -71,7 +75,8 @@ service cloud.firestore {
         allow read: if signedIn() && (uid() == u || isSuper());
         allow create: if signedIn() && (
           uid() == u ||
-          adminOfActive(gid)
+          adminOfActive(gid) ||
+          isSuper()                       // the superadmin adds someone to a group (Superadmin page)
         );
         allow update: if signedIn() && (uid() == u || adminOfActive(gid) || isSuper());
         allow delete: if signedIn() && (uid() == u || isAdmin(gid) || isSuper());
@@ -174,6 +179,8 @@ service cloud.firestore {
               && get(groupPath(gid)).data.get('autoJoin', false) == true
               && request.resource.data.role == 'member'
               && request.resource.data.joinCode == get(groupPath(gid)).data.inviteCode)
+          // The superadmin adds someone to an active group directly.
+          || (isSuper() && groupActive(gid) && request.resource.data.role in ['member', 'admin'])
           // Admin approves a pending join request.
           || (adminOfActive(gid)
               && request.resource.data.role == 'member'

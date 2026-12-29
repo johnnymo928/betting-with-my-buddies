@@ -415,3 +415,32 @@ test("push devices: only you read or write your own; shape is checked", async ()
   await assertFails(setDoc(doc(as("mem"), "users/mem/devices/d5"), { ...ok, comments: "yes" }));
   await assertSucceeds(deleteDoc(doc(as("mem"), "users/mem/devices/d1")));
 });
+
+test("superadmin can add someone to a group; nobody else can add other people", async () => {
+  const sa = as("root", { superadmin: true });
+  const b = writeBatch(sa);
+  b.set(doc(sa, "groups/g1/members/newbie"), { role: "member", profileName: "Newbie", joinedAt: serverTimestamp() });
+  b.set(doc(sa, "users/newbie/memberships/g1"), { role: "member", groupName: "G1", joinedAt: serverTimestamp() });
+  await assertSucceeds(b.commit());
+  await assertSucceeds(setDoc(doc(sa, "groups/g1/members/newadm"), { role: "admin", profileName: "Adm", joinedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(sa, "groups/g1/members/boss"), { role: "owner", profileName: "Boss", joinedAt: serverTimestamp() }));      // not as owner
+  await assertFails(setDoc(doc(as("mem"), "groups/g1/members/pal"), { role: "member", profileName: "Pal", joinedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(as("mem"), "users/pal/memberships/g1"), { role: "member", groupName: "G1", joinedAt: serverTimestamp() }));
+});
+test("suspended accounts lose group access; only the superadmin can suspend or restore", async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "users/mem"), { displayName: "mem", email: "mem@x.com", createdAt: Timestamp.now(), shareDefault: false });
+  });
+  await assertSucceeds(getDoc(doc(as("mem"), "groups/g1/bets/b2")));                                    // fine before
+  await assertFails(updateDoc(doc(as("mem"), "users/mem"), { suspended: false }));                      // can't touch the flag
+  await assertFails(updateDoc(doc(as("adm"), "users/mem"), { suspended: true }));                       // group admins can't either
+  const sa = as("root", { superadmin: true });
+  await assertSucceeds(updateDoc(doc(sa, "users/mem"), { suspended: true, suspendedAt: serverTimestamp() }));
+  await assertFails(getDoc(doc(as("mem"), "groups/g1/bets/b2")));                                       // locked out of the group
+  await assertFails(getDoc(doc(as("mem"), "groups/g1/members/mem2")));
+  await assertSucceeds(getDoc(doc(as("mem"), "users/mem")));                                            // can still read its own profile (to see why)
+  await assertSucceeds(getDoc(doc(as("mem2"), "groups/g1/bets/b2")));                                   // others unaffected
+  await assertFails(updateDoc(doc(as("mem"), "users/mem"), { suspended: false }));                      // can't lift it
+  await assertSucceeds(updateDoc(doc(sa, "users/mem"), { suspended: false }));
+  await assertSucceeds(getDoc(doc(as("mem"), "groups/g1/bets/b2")));                                    // restored
+});
