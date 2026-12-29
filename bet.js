@@ -12,9 +12,38 @@ const KINDS = [
     ["teamtotal", "Team total (one team Over/Under)"],
     ["result", "Match result (home / draw / away)"],      // soccer
     ["btts", "Both teams to score"],                       // soccer
+    ["dnb", "Draw no bet"],                                // soccer
+    ["dc", "Double chance"],                               // soccer
     ["prop", "Player prop"],
-    ["firsttd", "First touchdown scorer"]
+    ["anytime", "Anytime scorer (touchdown / goal / home run)"],
+    ["firsttd", "First touchdown scorer"],
+    ["firstbasket", "First basket scorer"],
+    ["firstgoal", "First goal scorer"],
+    ["custom", "Future / special (you grade it)"]
 ];
+// which leagues each bet type is offered in (anything not listed is offered everywhere)
+const KIND_LEAGUES = { prop: ["nfl", "nba", "nhl", "mlb"], anytime: ["nfl", "nhl", "mlb"], firsttd: ["nfl"], firstbasket: ["nba"], firstgoal: ["nhl"] };
+const SOCCER_LEAGUES = ["epl", "mls", "ucl", "wc"], SOCCER_ONLY = ["result", "btts", "dnb", "dc"];
+const ANYTIME_STAT = { nfl: "td_any", nhl: "hk_goals", mlb: "bs_hr" };
+const ANYTIME_WORDS = { nfl: "to score a touchdown", nhl: "to score a goal", mlb: "to hit a home run" };
+const FIRST_KINDS = { firsttd: "Player to score the first touchdown", firstbasket: "Player to score the first basket", firstgoal: "Player to score the first goal" };
+const FIRST_HINTS = {
+    firsttd: "Wins if this player scores the game's first touchdown (rushing, receiving, or defensive/special teams). A game with no touchdown has to be graded by hand.",
+    firstbasket: "Wins if this player makes the game's first basket (a free throw doesn't count).",
+    firstgoal: "Wins if this player scores the game's first goal."
+};
+// halves, quarters, periods or innings a spread / moneyline / total can be limited to
+const PERIODS = {
+    football: [["h1", "1st half"], ["h2", "2nd half"], ["q1", "1st quarter"], ["q2", "2nd quarter"], ["q3", "3rd quarter"], ["q4", "4th quarter"]],
+    basketball: [["h1", "1st half"], ["h2", "2nd half"], ["q1", "1st quarter"], ["q2", "2nd quarter"], ["q3", "3rd quarter"], ["q4", "4th quarter"]],
+    college: [["h1", "1st half"], ["h2", "2nd half"]],
+    hockey: [["p1", "1st period"], ["p2", "2nd period"], ["p3", "3rd period"]],
+    baseball: [["f5", "First 5 innings"]],
+    soccer: [["h1", "1st half"], ["h2", "2nd half"]]
+};
+const periodsFor = lg => lg === "ncaam" ? PERIODS.college : lg === "ncaaw" ? PERIODS.basketball : ({ nfl: PERIODS.football, ncaaf: PERIODS.football, nba: PERIODS.basketball,
+    nhl: PERIODS.hockey, mlb: PERIODS.baseball })[lg] || (SOCCER_LEAGUES.includes(lg) ? PERIODS.soccer : []);
+const PERIOD_ADJ = { h1: "1st half", h2: "2nd half", q1: "1st quarter", q2: "2nd quarter", q3: "3rd quarter", q4: "4th quarter", p1: "1st period", p2: "2nd period", p3: "3rd period", f5: "first 5 innings" };
 // sensible default stat per position when a player is picked
 const DEFAULT_STAT = { QB: "pass_yds", RB: "rush_yds", FB: "rush_yds", WR: "rec_yds", TE: "rec_yds", PK: "fg", K: "fg" };
 const POS_ORDER = ["QB", "RB", "FB", "WR", "TE", "PK", "K"];
@@ -111,36 +140,68 @@ function legRow() {
         (withBoth ? `<option value="">Both teams</option>` : "") +
         (st.game ? st.game.teams.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("") : "");
     const sideOpts = `<option value="over">Over</option><option value="under">Under</option>`;
+    const periodField = () => {
+        const list = periodsFor(q(".f-league").value);
+        return list.length ? `<label>Period <select class="f-period"><option value="">Full game</option>${opts(list)}</select></label>` : "";
+    };
+    // a half / quarter / period bet has its own line, so the full-game line, prefill and sportsbook table don't apply
+    function periodChanged() {
+        const line = q(".f-line"), p = q(".f-period")?.value;
+        if (p && line) { line.value = ""; line.dataset.touched = ""; }
+        else if (!p) { const kind = q(".f-kind").value; if (kind === "spread") prefillSpread(); else if (kind === "total" && st.game?.line?.total != null && line) line.value = st.game.line.total; }
+        refreshLines();
+    }
 
     function renderFields() {
         const kind = q(".f-kind").value, box = q(".kind-fields");
+        q(".f-game-wrap").hidden = kind === "custom";
+        if (kind === "custom") {
+            box.innerHTML = `<label>What is the bet? <input class="f-custom-text" maxlength="160" placeholder="Chiefs to win the Super Bowl"></label>
+                <p class="hint">For futures (championship, win totals, MVP), winning margin, round robins, live micro-bets and anything else. You mark it won or lost yourself.</p>`;
+            panel.hidden = true;
+            return;
+        }
         if (kind === "spread") {
             box.innerHTML = `
                 <label>Team <select class="f-team">${teamOpts(false)}</select></label>
+                ${periodField()}
                 <label>Spread <input type="number" step="0.5" class="f-line" placeholder="-6.5"></label>`;
+            q(".f-period") && (q(".f-period").onchange = periodChanged);
             q(".f-line").oninput = e => e.target.dataset.touched = "1";
             q(".f-team").onchange = () => { prefillSpread(); refreshLines(); };
             prefillSpread();
         } else if (kind === "ml") {
-            box.innerHTML = `<label>Team to win <select class="f-team">${teamOpts(false)}</select></label>`;
+            box.innerHTML = `<label>Team to win <select class="f-team">${teamOpts(false)}</select></label>${periodField()}`;
             q(".f-team").onchange = refreshLines;
+            q(".f-period") && (q(".f-period").onchange = periodChanged);
         } else if (kind === "total") {
             box.innerHTML = `
+                ${periodField()}
                 <label>Pick <select class="f-side">${sideOpts}</select></label>
                 <label>Total (points, goals or runs) <input type="number" step="0.5" min="0" class="f-line" placeholder="48.5"></label>`;
+            q(".f-period") && (q(".f-period").onchange = periodChanged);
             const t = st.game?.line?.total;
             if (t != null) q(".f-line").value = t;
         } else if (kind === "result") {
             const [away, home] = st.game ? st.game.teams : [{ name: "Away" }, { name: "Home" }];
             box.innerHTML = `<label>Result <select class="f-outcome">
                 <option value="home">${esc(home.name)} win</option><option value="draw">Draw</option><option value="away">${esc(away.name)} win</option></select></label>`;
+        } else if (kind === "dnb") {
+            box.innerHTML = `<label>Team (a draw refunds the bet) <select class="f-team">${teamOpts(false)}</select></label>`;
+        } else if (kind === "dc") {
+            const [away, home] = st.game ? st.game.teams : [{ name: "Away" }, { name: "Home" }];
+            box.innerHTML = `<label>Double chance <select class="f-outcome">
+                <option value="home,draw">${esc(home.name)} or draw</option><option value="away,draw">${esc(away.name)} or draw</option>
+                <option value="home,away">${esc(home.name)} or ${esc(away.name)} (no draw)</option></select></label>`;
         } else if (kind === "btts") {
             box.innerHTML = `<label>Both teams to score <select class="f-side"><option value="yes">Yes</option><option value="no">No</option></select></label>`;
         } else if (kind === "teamtotal") {
             box.innerHTML = `
                 <label>Team <select class="f-team">${teamOpts(false)}</select></label>
+                ${periodField()}
                 <label>Pick <select class="f-side">${sideOpts}</select></label>
                 <label>Team points, goals or runs <input type="number" step="0.5" min="0" class="f-line" placeholder="24.5"></label>`;
+            q(".f-period") && (q(".f-period").onchange = periodChanged);
         } else if (kind === "prop") {
             const groups = {};
             Live.statsFor(q(".f-league").value).forEach(s => (groups[s.group] ||= []).push([s.key, s.label]));
@@ -162,11 +223,19 @@ function legRow() {
             };
             st.pl = loadPlayers();
         }
-        else if (kind === "firsttd") {
+        else if (FIRST_KINDS[kind]) {
             box.innerHTML = `
                 <label>Team <select class="f-team">${teamOpts(true)}</select></label>
-                <label>Player to score the first touchdown <select class="f-player"><option value="">Loading players&hellip;</option></select></label>
-                <p class="hint">Wins if this player scores the game's first touchdown (rushing, receiving, or defensive/special teams). A game with no touchdown has to be graded by hand.</p>`;
+                <label>${FIRST_KINDS[kind]} <select class="f-player"><option value="">Loading players&hellip;</option></select></label>
+                <p class="hint">${FIRST_HINTS[kind]}</p>`;
+            q(".f-team").onchange = renderPlayers;
+            st.pl = loadPlayers();
+        } else if (kind === "anytime") {
+            const lg = q(".f-league").value;
+            box.innerHTML = `
+                <label>Team <select class="f-team">${teamOpts(true)}</select></label>
+                <label>Player ${ANYTIME_WORDS[lg] || ""} <select class="f-player"><option value="">Loading players&hellip;</option></select></label>
+                <p class="hint">${lg === "nfl" ? "Counts rushing and receiving touchdowns, as sportsbooks do." : lg === "nhl" ? "Wins if the player scores at least one goal." : "Wins if the player hits at least one home run."} It stays pending until the game is final or the player does it.</p>`;
             q(".f-team").onchange = renderPlayers;
             st.pl = loadPlayers();
         }
@@ -190,7 +259,7 @@ function legRow() {
     async function refreshLines() {
         const my = ++token, kind = q(".f-kind").value;
         // the sportsbook feed covers NFL and college football only, and has no team totals
-        if (!Odds.enabled || !st.game || kind === "teamtotal" || kind === "firsttd" || !["nfl", "ncaaf"].includes(q(".f-league").value)) { panel.hidden = true; return; }
+        if (!Odds.enabled || !st.game || !["spread", "ml", "total", "prop"].includes(kind) || q(".f-period")?.value || !["nfl", "ncaaf"].includes(q(".f-league").value)) { panel.hidden = true; return; }
         panel.hidden = false;
         if (isLive(st.game)) return showMsg("Live game: the saved lines are from before kickoff. Enter the line and odds from your sportsbook app.");
         const league = q(".f-league").value;
@@ -347,15 +416,17 @@ function legRow() {
     // Returns "ok", "partial" (matched a game but a field is missing) or "none" (nothing to match; caller makes it a text leg)
     row.applyImport = async leg => {
         await row.ready;                                    // the row's own first game load must not overwrite what we set
+        if (leg.kind === "firstscorer") leg = { ...leg, kind: { nfl: "firsttd", nba: "firstbasket", nhl: "firstgoal" }[leg.league] || "" };
         if (!leg.league || !leg.kind) return "none";
-        if (leg.kind === "prop" && !PROP_LEAGUES.includes(leg.league)) return "none";
+        const playerKind = leg.kind === "prop" || !!FIRST_KINDS[leg.kind] || leg.kind === "anytime";
+        if (playerKind && !(KIND_LEAGUES[leg.kind] || []).includes(leg.league)) return "none";
         q(".f-league").value = leg.league;
         syncKinds();
         await loadGames();
 
         const open = st.games.filter(g => !locked(g));
         let g = open.find(x => gameHit(x, leg));
-        if (!g && leg.kind === "prop" && leg.player) {      // no usable team name: look for the player on the open games' rosters
+        if (!g && playerKind && leg.player) {      // no usable team name: look for the player on the open games' rosters
             for (const x of open) {
                 const lists = await Promise.all(x.teams.map(t => Live.roster(leg.league, t).catch(() => [])));
                 if (lists.flat().some(p => nameHit(p.name, leg.player))) { g = x; break; }
@@ -366,6 +437,7 @@ function legRow() {
         pickGame();
         q(".f-kind").value = leg.kind;
         renderFields();
+        if (leg.period && q(".f-period") && [...q(".f-period").options].some(o => o.value === leg.period)) { q(".f-period").value = leg.period; periodChanged(); }
 
         let missing = false;
         const setLine = (value) => {
@@ -386,6 +458,11 @@ function legRow() {
         } else if (leg.kind === "total") {
             q(".f-side").value = leg.side === "under" ? "under" : "over";
             setLine(leg.line);
+        } else if (FIRST_KINDS[leg.kind] || leg.kind === "anytime") {
+            await st.pl;
+            const p = st.players.find(x => nameHit(x.name, leg.player));
+            if (!p) return "none";
+            q(".f-player").value = p.id;
         } else {                                            // prop
             await st.pl;
             const p = st.players.find(x => nameHit(x.name, leg.player));
@@ -420,11 +497,18 @@ function legRow() {
             return { text: t };
         }
         const kind = q(".f-kind").value;
+        if (kind === "custom") {
+            const t = q(".f-custom-text").value.trim();
+            if (!t) throw new Error("Describe every leg.");
+            return { text: t };
+        }
         const g = st.game;
         if (!g) throw new Error("Pick a game for every leg.");
         const league = q(".f-league").value;
         const live = isLive(g);
-        const base = { kind, league, eventId: g.id, gameLabel: g.label, start: g.start,
+        const period = ["spread", "ml", "total", "teamtotal"].includes(kind) ? (q(".f-period")?.value || "") : "";
+        const PL = period ? " " + PERIOD_ADJ[period] : "";
+        const base = { kind, league, eventId: g.id, gameLabel: g.label, start: g.start, ...(period ? { period } : {}),
             ...(live ? { live: true, scoreAtBet: g.scoreLine, clockAtBet: g.detail } : {}),
             ...(row._price != null ? { book: row._book, price: row._price, oddsAt: row._oddsAt } : {}) };
         const line = parseFloat(q(".f-line")?.value);
@@ -435,7 +519,7 @@ function legRow() {
             const t = team(q(".f-team").value), o = g.teams.find(x => x !== t);
             if (kind === "spread") needLine();
             const pick = { ...base, teamId: t.id, teamAbbr: t.abbr, oppId: o.id, ...(kind === "spread" ? { line } : {}) };
-            return { pick, text: kind === "spread" ? `${t.name} ${fmt(line)} (${g.label})` : `${t.name} ML (${g.label})` };
+            return { pick, text: kind === "spread" ? `${t.name}${PL} ${fmt(line)} (${g.label})` : `${t.name}${PL} ML (${g.label})` };
         }
         if (kind === "result") {
             const outcome = q(".f-outcome").value, [away, home] = g.teams;
@@ -443,6 +527,15 @@ function legRow() {
                 pick: { ...base, outcome, awayId: away.id, homeId: home.id },
                 text: outcome === "draw" ? `Draw (${g.label})` : `${(outcome === "home" ? home : away).name} to win, 3-way (${g.label})`
             };
+        }
+        if (kind === "dnb") {
+            const t = team(q(".f-team").value), o = g.teams.find(x => x !== t);
+            return { pick: { ...base, teamId: t.id, teamAbbr: t.abbr, oppId: o.id }, text: `${t.name} Draw No Bet (${g.label})` };
+        }
+        if (kind === "dc") {
+            const outcomes = q(".f-outcome").value.split(","), [away, home] = g.teams;
+            const word = o => o === "draw" ? "draw" : (o === "home" ? home : away).name;
+            return { pick: { ...base, outcomes, awayId: away.id, homeId: home.id }, text: `Double chance: ${word(outcomes[0])} or ${word(outcomes[1])} (${g.label})` };
         }
         if (kind === "btts") {
             const side = q(".f-side").value;
@@ -453,7 +546,7 @@ function legRow() {
             const side = q(".f-side").value;
             return {
                 pick: { ...base, side, line, awayId: g.teams[0].id, homeId: g.teams[1].id },
-                text: `${g.label} ${side === "over" ? "Over" : "Under"} ${line}`
+                text: `${g.label}${PL} ${side === "over" ? "Over" : "Under"} ${line}`
             };
         }
         if (kind === "teamtotal") {
@@ -461,16 +554,26 @@ function legRow() {
             const t = team(q(".f-team").value), side = q(".f-side").value;
             return {
                 pick: { ...base, side, line, teamId: t.id, teamAbbr: t.abbr },
-                text: `${t.name} Team Total ${side === "over" ? "Over" : "Under"} ${line} (${g.label})`
+                text: `${t.name}${PL} Team Total ${side === "over" ? "Over" : "Under"} ${line} (${g.label})`
             };
         }
-        if (kind === "firsttd") {
-            if (league !== "nfl") throw new Error("First touchdown bets are only available for the NFL.");
+        if (FIRST_KINDS[kind]) {
+            if (!(KIND_LEAGUES[kind] || []).includes(league)) throw new Error("That bet type isn't available for this league.");
             const fid = q(".f-player").value;
-            if (!fid) throw new Error("Select a player for the first touchdown bet.");
+            if (!fid) throw new Error("Select a player for the first scorer bet.");
             const fp = st.players.find(x => x.id === fid);
+            const what = kind === "firsttd" ? "the first touchdown" : kind === "firstbasket" ? "the first basket" : "the first goal";
             return { pick: { ...base, athleteId: fid, athleteName: fp.name, team: fp.team },
-                text: `${fp.name} to score the first touchdown (${g.label})` };
+                text: `${fp.name} to score ${what} (${g.label})` };
+        }
+        if (kind === "anytime") {
+            if (!ANYTIME_STAT[league]) throw new Error("That bet type isn't available for this league.");
+            const aid = q(".f-player").value;
+            if (!aid) throw new Error("Select a player for every anytime scorer bet.");
+            const ap = st.players.find(x => x.id === aid), def = Live.statDef(ANYTIME_STAT[league]);
+            // saved as "at least 1" of the stat, so it grades from the box score and shows live progress like any prop
+            return { pick: { ...base, kind: "prop", athleteId: aid, athleteName: ap.name, team: ap.team, stat: def.key, statLabel: def.label, side: "over", line: 0.5, atLeast: 1, anytime: true },
+                text: `${ap.name} ${ANYTIME_WORDS[league]} (${g.label})` };
         }
         // prop
         if (!PROP_LEAGUES.includes(league)) throw new Error("Player props aren't available for this league.");
@@ -493,9 +596,9 @@ function legRow() {
     // Player props are not offered for college football (not legal in this state).
     function syncKinds() {
         const sel = q(".f-kind"), cur = sel.value;
-        const lg = q(".f-league").value, soccer = ["epl", "mls", "ucl", "wc"].includes(lg);
-        // props: NFL, NBA, NHL and MLB. Match result and both-teams-to-score: soccer only (soccer uses the 3-way result, not a 2-way moneyline).
-        const allowed = KINDS.filter(([k]) => !((k === "prop" && !PROP_LEAGUES.includes(lg)) || (k === "firsttd" && lg !== "nfl")) && !(["result", "btts"].includes(k) && !soccer) && !(k === "ml" && soccer));
+        const lg = q(".f-league").value, soccer = SOCCER_LEAGUES.includes(lg);
+        // player bets only where they're offered (college is left out on purpose); soccer-only types hide elsewhere, and soccer uses the 3-way result, not a 2-way moneyline
+        const allowed = KINDS.filter(([k]) => !(KIND_LEAGUES[k] && !KIND_LEAGUES[k].includes(lg)) && !(SOCCER_ONLY.includes(k) && !soccer) && !(k === "ml" && soccer));
         sel.innerHTML = opts(allowed, allowed.some(([k]) => k === cur) ? cur : "spread");
     }
     q(".f-league").onchange = () => { syncKinds(); loadGames(); };
@@ -551,9 +654,14 @@ function syncLegs() {
     const n = $("legs").children.length;
     [...$("legs").children].forEach(r => r.querySelector(".rm").hidden = type === "single" || n <= 2);
     $("add-leg").hidden = type !== "parlay";
+    $("teaser-row").hidden = type !== "parlay";
+    if (type !== "parlay") $("teaser").checked = false;
+    syncTeaser();
     $("legs-label").textContent = type === "parlay" ? "Parlay legs" : "Your bet";
     $("odds-label").textContent = type === "parlay" ? "Total parlay odds" : "Odds (American)";
 }
+function syncTeaser() { $("teaser-pts-wrap").hidden = $("teaser-hint").hidden = !$("teaser").checked; }
+$("teaser").onchange = syncTeaser;
 $("add-leg").onclick = () => { $("legs").appendChild(legRow()); syncLegs(); };
 
 document.querySelectorAll(".seg button").forEach(btn => btn.onclick = () => {
@@ -671,7 +779,23 @@ async function importSlips(files, { add = false } = {}) {
 }
 const importSlip = f => importSlips([f]);
 
-async function applySlip(slip) {
+// "Copy this bet": turn someone's saved bet back into the same shape a screenshot import produces, so it fills the form the same way
+function slipFromBet(b) {
+    const abbrs = l => String(l.pick?.gameLabel || "").split("@").map(x => x.trim());
+    const legs = b.legs.filter(l => l.status !== "void").map(l => {
+        const p = l.pick;
+        if (!p || !["spread", "ml", "total", "teamtotal", "prop", "firsttd", "firstbasket", "firstgoal"].includes(p.kind))
+            return { description: l.text };                                   // soccer 3-way, both-teams-to-score and text legs copy as text
+        const [away, home] = abbrs(l), other = p.teamAbbr === away ? home : away;
+        const leg = { league: p.league, kind: p.kind === "firsttd" || p.kind === "firstbasket" || p.kind === "firstgoal" ? p.kind : p.kind, description: l.text, ...(p.period ? { period: p.period } : {}) };
+        if (p.kind === "total") return { ...leg, team: away, opponent: home, side: p.side, line: p.line };
+        if (p.kind === "prop" || ["firsttd", "firstbasket", "firstgoal"].includes(p.kind))
+            return { ...leg, player: p.athleteName, team: p.team, stat: p.stat || "", side: p.atLeast != null ? "atleast" : p.side || "", line: p.atLeast ?? p.line ?? null };
+        return { ...leg, team: p.teamAbbr, opponent: other, side: p.side || "", line: p.kind === "ml" ? null : p.line };
+    });
+    return { type: legs.length > 1 ? "parlay" : "single", legs, stake: null, odds: b.origOdds ?? b.odds, book: b.book || "", notes: "" };
+}
+async function applySlip(slip, { from } = {}) {
     document.querySelector(`.seg button[data-type="${slip.type}"]`).click();
     $("legs").innerHTML = "";
     const rows = slip.legs.map(() => { const r = legRow(); $("legs").appendChild(r); return r; });
@@ -682,7 +806,7 @@ async function applySlip(slip) {
         if (res === "none") rows[i].setCustom(slip.legs[i].description || "", "Couldn't match this to an upcoming game. It will be saved as text, so mark it won or lost yourself.");
     });
 
-    if (slip.stake != null) $("stake").value = slip.stake;
+    if (slip.stake != null) $("stake").value = slip.stake; else if (from) $("stake").value = "";
     if (slip.odds != null) $("odds").value = slip.odds; else if (slip.type === "parlay") $("odds").value = "";
     if (slip.book && [...$("book").options].some(o => o.value === slip.book)) $("book").value = slip.book;
     preview();
@@ -694,7 +818,7 @@ async function applySlip(slip) {
     if (slip.stake == null) todo.push("add your stake");
     if (slip.odds == null) todo.push("add the odds");
     if (slip.notes) todo.push(slip.notes);
-    say(`Imported ${slip.legs.length} leg${slip.legs.length > 1 ? "s" : ""}. Check everything below, then place the bet.` +
+    say((from ? `Copied ${slip.legs.length} leg${slip.legs.length > 1 ? "s" : ""} from ${from}'s bet. Add your stake, check everything, then place the bet.` : `Imported ${slip.legs.length} leg${slip.legs.length > 1 ? "s" : ""}. Check everything below, then place the bet.`) +
         (todo.length ? " To check: " + todo.join("; ") + "." : ""), todo.length ? "warn" : "");
     importBox.scrollIntoView({ block: "nearest" });
 }
@@ -705,6 +829,16 @@ document.addEventListener("paste", e => {                           // Ctrl+V / 
     const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith("image/"));
     if (f && !importBox.hidden && !form.hidden) { e.preventDefault(); importSlip(f); }
 });
+
+/* Teaser: every spread and total moves by the same number of points in the bettor's favor (all legs must win) */
+function teaseLeg(l, pts) {
+    const p = l.pick;
+    if (!p || !["spread", "total"].includes(p.kind) || p.period) throw new Error("Teasers only take full-game spreads and totals. Remove the other legs or turn off the teaser.");
+    const line = p.kind === "spread" ? p.line + pts : p.side === "over" ? p.line - pts : p.line + pts;
+    const pick = { ...p, line, teaser: pts, teaserFrom: p.line };
+    delete pick.price; delete pick.book; delete pick.oddsAt;               // a single-leg sportsbook price no longer applies
+    return { text: `${l.text} [teaser ${pts} pts: ${p.kind === "spread" ? fmt(line) : line}]`, pick };
+}
 
 /* ---------- Submit ---------- */
 form.onsubmit = e => {
@@ -720,12 +854,13 @@ form.onsubmit = e => {
             shareGlobal: $("share").checked,
             book: $("book").value,
             legs: [...$("legs").children].map(r => {
-                const l = r.getLeg();
+                let l = r.getLeg();
+                if (type === "parlay" && $("teaser").checked) l = teaseLeg(l, Number($("teaser-pts").value));
                 return l.pick?.live ?{ ...l, text: `${l.text} [LIVE at ${l.pick.scoreAtBet}, ${l.pick.clockAtBet}]` } : l;
             })
         });
         say("");
-        $("legs").innerHTML = ""; $("stake").value = ""; $("private").checked = false;
+        $("legs").innerHTML = ""; $("stake").value = ""; $("private").checked = false; $("teaser").checked = false;
         syncLegs(); preview(); renderBets(); liveTick();
     } catch (err) {
         $("form-error").textContent = err.message;
@@ -734,7 +869,7 @@ form.onsubmit = e => {
 
 /* ---------- Bet list ---------- */
 function renderBets() {
-    const open = document.querySelector(".payout-form:not([hidden])");
+    const open = document.querySelector(".payout-form:not([hidden]), .void-form:not([hidden])");
     if (open && open.contains(document.activeElement) && !renderBets.force) return;       // don't wipe a form someone is typing in
     const drafts = [...document.querySelectorAll(".cmt-in")].map(i => [i.dataset.bet, i.value, i === document.activeElement]).filter(d => d[1] || d[2]);
     drawBets();
@@ -747,14 +882,14 @@ function renderBets() {
 function drawBets() {
     const f = $("filter").value;
     const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
-    const KIND_WORDS = { firsttd: "first td touchdown scorer", result: "match result draw 3-way", btts: "both teams to score", spread: "spread", ml: "moneyline ml", total: "game total over under", teamtotal: "team total over under", prop: "player prop" };
+    const KIND_WORDS = { firsttd: "first td touchdown scorer", firstbasket: "first basket scorer", firstgoal: "first goal scorer", dnb: "draw no bet", dc: "double chance", anytime: "anytime scorer touchdown goal home run", result: "match result draw 3-way", btts: "both teams to score", spread: "spread", ml: "moneyline ml", total: "game total over under", teamtotal: "team total over under", prop: "player prop" };
     const hay = b => (profileName(b) + " " + b.legs.map(l => l.text + " " + (KIND_WORDS[l.pick?.kind] || "")).join(" ")).toLowerCase();
     const list = Store.bets().filter(b => (!f || b.profileId === f) && words.every(w => hay(b).includes(w)));
     const x = Store.exposure(list);
     $("exposure").innerHTML = x.count
         ? `Open bets: <b>${x.count}</b> · at risk <b class="neg">${Store.money(x.atRisk)}</b> · to win <b class="pos">${Store.money(x.toWin)}</b>${x.hidden ? ` <span class="muted">(+${x.hidden} private)</span>` : ""}` : "";
     $("bet-list").innerHTML = list.length
-        ? list.map(b => UI.betCard(b, { editable: true })).join("")
+        ? list.map(b => UI.betCard(b, { editable: true, canVoid: true, canCopy: true })).join("")
         : `<div class="empty">No bets yet.</div>`;
 }
 const profileName = b => Store.profile(b.profileId)?.name || "";
@@ -787,13 +922,35 @@ $("bet-list").addEventListener("submit", e => {
         redrawNow();
     } catch (err) { f.querySelector(".cmt-err").textContent = err.message; }
 });
+$("bet-list").addEventListener("submit", e => {
+    const f = e.target.closest(".void-form");
+    if (!f) return;
+    e.preventDefault();
+    try { Store.voidLeg(f.dataset.bet, f.dataset.leg, f.odds.value.trim()); redrawNow(); liveTick(); }
+    catch (err) { f.querySelector(".cmt-err").textContent = err.message; }
+});
 $("bet-list").onclick = e => {
+    const vo = e.target.closest("button[data-act^=void]");
+    if (vo) {
+        const f = vo.closest(".leg").querySelector(".void-form");
+        if (vo.dataset.act === "void-cancel") { f.hidden = true; return; }
+        if (f) { f.hidden = false; f.odds.focus(); }
+        return;
+    }
     const pay = e.target.closest("button[data-act^=payout]");
     if (pay) {
         const card = pay.closest(".bet-card"), form = card.querySelector(".payout-form");
         if (pay.dataset.act === "payout-clear") { Store.setPayout(pay.dataset.bet, null); redrawNow(); liveTick(); return; }
         if (pay.dataset.act === "payout-cancel") { redrawNow(); return; }
         if (form) { form.hidden = false; form.amt.focus(); }
+        return;
+    }
+    const cp = e.target.closest("button[data-act=copy]");
+    if (cp) {
+        const src = Store.bets({ all: true }).find(x => x.id === cp.dataset.bet);
+        if (!src) return;
+        cp.disabled = true;
+        applySlip(slipFromBet(src), { from: profileName(src) || "someone" }).finally(() => { cp.disabled = false; form.scrollIntoView({ behavior: "smooth", block: "start" }); });
         return;
     }
     const c = e.target.closest("button[data-act=comment], button[data-act=react]");

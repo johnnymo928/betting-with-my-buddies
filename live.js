@@ -194,14 +194,54 @@ const Live = (() => {
         const comp = summary.header?.competitions?.[0];
         const state = comp?.status?.type?.state || "pre";
         const detail = comp?.status?.type?.shortDetail || "";
-        const score = id => Number(comp?.competitors?.find(c => String(c.id) === String(id))?.score);
+        const fullScore = id => Number(comp?.competitors?.find(c => String(c.id) === String(id))?.score);
+        let score = fullScore;
+        // A half / quarter / period / first-5 bet is graded on that stretch of the game only (ESPN's per-period linescores)
+        let periodDone = null;
+        if (pick.period && ["spread", "ml", "total", "teamtotal"].includes(pick.kind)) {
+            const sport = LEAGUES[pick.league]?.sport, soccer = sport === "soccer";
+            const n = /^[qp](\d)$/.exec(pick.period)?.[1];
+            const idx = n ? [Number(n) - 1] : pick.period === "h1" ? (soccer ? [0] : [0, 1]) : pick.period === "h2" ? (soccer ? [1] : [2, 3])
+                : pick.period === "f5" ? [0, 1, 2, 3, 4] : null;
+            if (!idx) return { kind: pick.kind, line: pick.line, state, detail, scoreLine: "", value: null, grade: "pending" };
+            const lines = id => comp?.competitors?.find(c => String(c.id) === String(id))?.linescores || [];
+            const last = Math.max(...idx);
+            // the stretch is over once the game is final or the next period has started
+            periodDone = state === "post" || [pick.teamId, pick.oppId, pick.awayId, pick.homeId].filter(Boolean).every(id => lines(id).length > last + 1);
+            score = id => {
+                const ls = lines(id);
+                if (ls.length <= idx[0]) return NaN;                           // that period hasn't started
+                return idx.reduce((s, i) => s + (i < ls.length ? Number(ls[i].displayValue ?? ls[i].value ?? 0) : 0), 0);
+            };
+        }
         // game clock + score for the bet slip, e.g. "4:12 - 3rd" and "BAL 10 – JAX 21"
         const teams = (comp?.competitors || []).slice().sort((a, b) => (a.homeAway === "away" ? -1 : 1) - (b.homeAway === "away" ? -1 : 1));
         const scoreLine = state === "pre" || teams.length < 2 ? "" :
             teams.map(c => `${c.team?.abbreviation || "?"} ${c.score ?? 0}`).join(" – ");
         const base = { kind: pick.kind, line: pick.line, state, detail, scoreLine };
         if (state === "pre") return { ...base, value: null, grade: "pending" };
-        const final = state === "post";
+        const final = periodDone !== null ? periodDone : state === "post";
+
+        if (pick.kind === "firstbasket" || pick.kind === "firstgoal") {
+            // the first made basket (not a free throw) or the first goal, from the play-by-play; the scorer is the first participant
+            const goals = (summary.plays || []).filter(p => p.scoringPlay && (pick.kind === "firstgoal" || (p.scoreValue || 0) >= 2))
+                .sort((a, b) => Number(a.sequenceNumber) - Number(b.sequenceNumber));
+            if (!goals.length) return { ...base, value: null, text: pick.kind === "firstgoal" ? "No goal yet" : "No basket yet", grade: "pending" };
+            const id = goals[0].participants?.[0]?.athlete?.id;
+            if (id == null) return { ...base, value: null, text: "First scorer unknown", grade: "pending", note: "Couldn't tell who scored first. Grade it by hand." };
+            const mine = String(id) === String(pick.athleteId);
+            return { ...base, value: mine ? 1 : 0, text: mine ? "Scored first" : "Someone else scored first", grade: mine ? "won" : "lost" };
+        }
+
+        if (pick.kind === "dnb" || pick.kind === "dc") {                  // soccer: draw no bet, double chance
+            const mine = pick.kind === "dnb" ? score(pick.teamId) : score(pick.awayId), theirs = pick.kind === "dnb" ? score(pick.oppId) : score(pick.homeId);
+            if (![mine, theirs].every(Number.isFinite)) return { ...base, value: null, grade: "pending" };
+            const r = { ...base, value: mine - theirs, text: `${mine}\u2013${theirs}` };
+            if (!final) return { ...r, grade: "pending" };
+            if (pick.kind === "dnb") return mine === theirs ? { ...r, grade: "pending", note: "Draw: your stake is refunded. Grade it by hand." } : { ...r, grade: mine > theirs ? "won" : "lost" };
+            const now = theirs > mine ? "home" : theirs < mine ? "away" : "draw";      // awayId/homeId were read into mine/theirs
+            return { ...r, grade: (pick.outcomes || []).includes(now) ? "won" : "lost" };
+        }
 
         if (pick.kind === "firsttd") {
             // the first touchdown in ESPN's scoring plays; the scorer's name starts the play text ("Foster Moreau 16 Yd pass from ...")

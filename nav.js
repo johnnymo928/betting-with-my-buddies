@@ -2,7 +2,6 @@
 (function () {
     const g = Store.group().id, q = "?g=" + encodeURIComponent(g);
     const links = [
-        ["index.html", "Groups", false],
         ["feed.html", "Feed", true],
         ["dashboard.html", "Scores", true],
         ["bet.html", "Place Bet", true],
@@ -66,16 +65,19 @@
         sw.append(pills);
         switcher = sw;                                          // placed in the header's right-hand group below
     }
-    // group switcher: only for people in more than one group
+    // group switcher: always there (the "Groups" menu link is gone), with a way to create or join another group
     const gsw = document.createElement("label");
     gsw.className = "sport-switch group-switch";
     const drawGroups = () => {
         const gs = Store.myGroups(), here = Store.group().id;
-        gsw.hidden = gs.length < 2;
-        if (gsw.hidden || gsw.dataset.sig === JSON.stringify([here, gs.map(x => x.id + x.name)])) return;
-        gsw.dataset.sig = JSON.stringify([here, gs.map(x => x.id + x.name)]);
-        gsw.innerHTML = `Group <select aria-label="Switch group">${gs.map(x => `<option value="${Store.esc(x.id)}" ${x.id === here ? "selected" : ""}>${Store.esc(x.name)}</option>`).join("")}</select>`;
-        gsw.querySelector("select").onchange = e => { location.href = (links.some(l => l[0] === cur && l[2]) ? cur : "dashboard.html") + "?g=" + encodeURIComponent(e.target.value); };
+        const sig = JSON.stringify([here, gs.map(x => x.id + x.name)]);
+        if (gsw.dataset.sig === sig) return;
+        gsw.dataset.sig = sig;
+        gsw.innerHTML = `Group <select aria-label="Switch group">${gs.map(x => `<option value="${Store.esc(x.id)}" ${x.id === here ? "selected" : ""}>${Store.esc(x.name)}</option>`).join("")}${gs.some(x => x.id === here) ? "" : `<option value="${Store.esc(here)}" selected>${Store.esc(Store.group().name)}</option>`}<option value="__all">+ Create or join a group</option></select>`;
+        gsw.querySelector("select").onchange = e => {
+            if (e.target.value === "__all") { location.href = "index.html"; return; }
+            location.href = (links.some(l => l[0] === cur && l[2]) ? cur : "dashboard.html") + "?g=" + encodeURIComponent(e.target.value);
+        };
     };
     drawGroups();
     window.addEventListener("storage", drawGroups);
@@ -146,7 +148,8 @@
     };
     btn.onclick = () => set(!document.body.classList.contains("tv"));
     document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("tv")) set(false); });
-    right.append(btn);
+    right.prepend(btn);                                              // far left of the header's right-hand group
+    const gs = right.querySelector(".group-switch"); if (gs) right.append(gs);   // the group menu sits where the TV button used to be
 })();
 (function () {
     const side = document.querySelector(".sidenav"); if (!side) return;

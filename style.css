@@ -1013,3 +1013,11 @@ footer.fine .legal-links{margin-top:8px}
 .payout-form .row{display:flex;gap:8px}
 .payout-hint{margin:0;font-size:12px}
 .payout-form[hidden]{display:none}
+
+/* voided leg (admin-only for now) */
+.leg{flex-wrap:wrap}
+.leg.void .leg-icon{background:rgba(148,163,184,.2);color:var(--muted)}
+.leg.void .leg-text{color:var(--muted)}
+.void-form{flex-basis:100%;display:grid;gap:8px;background:#0d1421;border:1px solid var(--line);border-radius:10px;padding:10px;margin:4px 0 2px}
+.void-form[hidden]{display:none}
+.copy-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:12px}

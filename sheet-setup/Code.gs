@@ -465,8 +465,9 @@ const SLIP_TOOL = {
           type: "object",
           properties: {
             league: { type: "string", enum: ["nfl", "ncaaf", "nba", "nhl", "mlb", "other"] },
-            kind: { type: "string", enum: ["spread", "ml", "total", "teamtotal", "prop", "other"],
-              description: "spread = point spread or puck/run line; ml = moneyline; total = game over/under; teamtotal = one team's over/under; prop = a player stat; other = anything else (futures, parlays boosts, same-game specials)" },
+            kind: { type: "string", enum: ["spread", "ml", "total", "teamtotal", "prop", "anytime", "firstscorer", "other"],
+              description: "spread = point spread or puck/run line; ml = moneyline; total = game over/under; teamtotal = one team's over/under; prop = a player stat line (points, yards, strikeouts...); anytime = a player to score a touchdown / score a goal / hit a home run (anytime scorer); firstscorer = a player to score the first touchdown / first basket / first goal; other = anything else (futures, parlay boosts, winning margin, same-game specials)" },
+            period: { type: "string", enum: ["", "h1", "h2", "q1", "q2", "q3", "q4", "p1", "p2", "p3", "f5"], description: "Only for spread, ml, total and teamtotal limited to part of the game: h1 = 1st half, h2 = 2nd half, q1-q4 = quarters, p1-p3 = hockey periods, f5 = first 5 innings. Empty for the full game." },
             team: { type: "string", description: "The team picked (spread, ml, teamtotal). For a prop, the player's team if shown. Empty otherwise." },
             opponent: { type: "string", description: "The other team in the game if shown, else empty. For a game total, put the two teams in team and opponent." },
             player: { type: "string", description: "Player name for a prop, else empty" },
@@ -548,7 +549,8 @@ function parseSlip_(body) {
       legs: out.legs.slice(0, 12).map(function (l) {
         return {
           league: ["nfl", "ncaaf", "nba", "nhl", "mlb"].indexOf(l.league) >= 0 ? l.league : "",
-          kind: ["spread", "ml", "total", "teamtotal", "prop"].indexOf(l.kind) >= 0 ? l.kind : "",
+          kind: ["spread", "ml", "total", "teamtotal", "prop", "anytime", "firstscorer"].indexOf(l.kind) >= 0 ? l.kind : "",
+          period: ["h1", "h2", "q1", "q2", "q3", "q4", "p1", "p2", "p3", "f5"].indexOf(l.period) >= 0 ? l.period : "",
           team: s(l.team, 60), opponent: s(l.opponent, 60), player: s(l.player, 60),
           stat: SLIP_STATS.indexOf(l.stat) >= 0 ? l.stat : "",
           side: ["over", "under", "atleast"].indexOf(l.side) >= 0 ? l.side : "",

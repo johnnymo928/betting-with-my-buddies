@@ -12,13 +12,13 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Bettin Buds">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <script src="pwa.js?v=20261229c" defer></script>
-    <script src="viewport-fit.js?v=20261229c"></script>
+    <script src="pwa.js?v=20261229d" defer></script>
+    <script src="viewport-fit.js?v=20261229d"></script>
     <title>Place a Bet &middot; Bettin with Buddies</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261229c">
+    <link rel="stylesheet" href="style.css?v=20261229d">
 </head>
 <body>
 <header class="topbar">
@@ -55,6 +55,12 @@
                 <legend id="legs-label">Your bet</legend>
                 <div id="legs"></div>
                 <button type="button" class="btn ghost" id="add-leg" hidden>+ Add leg</button>
+                <div id="teaser-row" class="teaser-row" hidden>
+                    <label class="chk"><input type="checkbox" id="teaser"> This is a teaser</label>
+                    <label id="teaser-pts-wrap" hidden>Points moved <select id="teaser-pts">
+                        <option>4</option><option>4.5</option><option>5</option><option>5.5</option><option selected>6</option><option>6.5</option><option>7</option><option>7.5</option><option>8</option><option>10</option></select></label>
+                    <p class="hint" id="teaser-hint" hidden>Enter each spread or total as the game's real line. The points moved are added in your favor when you place the bet. Enter the teaser's odds below. Leave this off if you typed the already-teased lines.</p>
+                </div>
             </fieldset>
 
             <label>Sportsbook
@@ -98,9 +104,9 @@
     </section>
 </main>
 
-<script src="config.js?v=20261229c"></script>
-<script src="firebase-config.js?v=20261229c"></script>
-<script src="store.js?v=20261229c"></script>
-<script src="boot.js?v=20261229c" data-scripts="live.js,odds.js,ui.js,nav.js,bet.js"></script>
+<script src="config.js?v=20261229d"></script>
+<script src="firebase-config.js?v=20261229d"></script>
+<script src="store.js?v=20261229d"></script>
+<script src="boot.js?v=20261229d" data-scripts="live.js,odds.js,ui.js,nav.js,bet.js"></script>
 </body>
 </html>

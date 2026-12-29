@@ -61,13 +61,19 @@ const Store = (() => {
     }
 
     /* ---------- derived lists ---------- */
+    // When a leg is voided the sportsbook re-prices the parlay. An admin enters the new odds on the voided leg (adjOdds);
+    // the newest one wins. bet.odds is then the odds the bet really pays, and origOdds keeps what was placed.
+    const effOdds = (legs, base) => {
+        const v = (legs || []).filter(l => l.status === "void" && Number.isFinite(l.adjOdds)).sort((a, b) => (b.settledAt || 0) - (a.settledAt || 0))[0];
+        return v ? v.adjOdds : base;
+    };
     function build() {
         if (cache) return cache;
         const members = [...view("members")].map(([id, d]) => ({ id, name: d.profileName, symbol: d.symbol || "", color: colorFor(id), role: d.role, joinedAt: ms(d.joinedAt) || 0 }))
             .sort((a, b) => a.joinedAt - b.joinedAt || a.name.localeCompare(b.name));
         const bets = [...view("bets")].map(([id, d]) => ({
             id, profileId: d.authorUid, authorUid: d.authorUid, createdAt: ms(d.createdAt) || 0, kickoff: ms(d.kickoff),
-            type: d.type, odds: d.odds, legs: d.legs || [], private: !!d.private, book: d.book || "", status: d.status, units: d.units,
+            type: d.type, odds: effOdds(d.legs, d.odds), origOdds: d.odds, legs: d.legs || [], private: !!d.private, book: d.book || "", status: d.status, units: d.units,
             stake: d.private ? (stakes[id] ?? null) : d.stake,
             payoutX: typeof d.payoutX === "number" ? d.payoutX : null, cashedOut: !!d.cashedOut,
             ...(d.deleted ? { deleted: true, deletedAt: ms(d.deletedAt) } : {})
@@ -181,8 +187,9 @@ const Store = (() => {
     // When it is set the bet is settled at that amount; it is a ratio so a private stake is never revealed.
     const betStatus = bet => {
         if (typeof bet.payoutX === "number") return bet.payoutX >= 1 ? "won" : "lost";
-        if (bet.legs.some(l => l.status === "lost")) return "lost";
-        if (bet.legs.every(l => l.status === "won")) return "won";
+        const live = bet.legs.filter(l => l.status !== "void");            // a voided leg drops out: the rest decide the bet
+        if (live.some(l => l.status === "lost")) return "lost";
+        if (live.length && live.every(l => l.status === "won")) return "won";
         return "pending";
     };
     // units: what the bet won or lost in "stakes" (a win at +200 is +2, a loss is -1). Same for any stake size, so nothing leaks.
@@ -228,20 +235,53 @@ const Store = (() => {
     function setLegStatus(betId, legId, status, opts = {}) {
         const b = build().bets.find(x => x.id === betId);
         if (!b || !canGrade(b)) return;
+        const target = b.legs.find(l => l.id === legId);
+        if (!target || ((status === "void" || target.status === "void") && !isAdmin())) return;   // voiding (and undoing it) is admin-only for now
+        if (status === "void") return;                                                              // use voidLeg, which also records the new odds
         const legs = b.legs.map(l => {
             if (l.id !== legId) return l;
             const n = { ...l, status };
+            delete n.adjOdds;
             if (opts.auto) { n.manual = false; n.actual = opts.actual; } else { n.manual = status !== "pending"; delete n.actual; }
             if (status === "pending") delete n.settledAt; else n.settledAt = Date.now();     // when it was settled, so every device can announce recent hits
             return n;
         });
-        const next = { ...b, legs }, st = betStatus(next), un = unitsOf(next);
+        const next = { ...b, legs, odds: effOdds(legs, b.origOdds) }, st = betStatus(next), un = unitsOf(next);
         const cur = view("bets").get(betId);
         const patch = clean({ legs, status: st, units: un });
         run([["bets", betId, { ...cur, ...patch }]], async () => {
             const w = F.writeBatch(F.db);
             w.update(ref("bets", betId), patch);
-            if (sharedMine.has(betId) && b.authorUid === uidNow) w.update(F.doc(F.db, "sharedBets", betId), { status: st, units: un, odds: b.odds });
+            if (sharedMine.has(betId) && b.authorUid === uidNow) w.update(F.doc(F.db, "sharedBets", betId), { status: st, units: un, odds: next.odds });
+            await w.commit();
+        });
+    }
+
+    // Admin only (for now): a leg was voided by the sportsbook (postponed game, player didn't play, etc.).
+    // The parlay then pays on the remaining legs. newOdds is the parlay's new American odds from the slip; leave it empty
+    // to keep the old odds, and the payout can still be corrected with "paid a different amount".
+    function voidLeg(betId, legId, newOdds) {
+        if (!isAdmin()) throw new Error("Only admins can void a leg.");
+        const b = build().bets.find(x => x.id === betId);
+        if (!b) return;
+        const target = b.legs.find(l => l.id === legId);
+        if (!target) return;
+        if (b.legs.filter(l => l.status !== "void" && l.id !== legId).length < 1) throw new Error("A bet needs at least one leg that isn't voided. If the whole bet was refunded, use \"paid a different amount\" and enter the stake.");
+        const odds = newOdds == null || newOdds === "" ? null : Number(newOdds);
+        if (odds !== null && (!Number.isFinite(odds) || Math.abs(odds) < 100)) throw new Error("New odds must be American, like +182 or -110.");
+        const legs = b.legs.map(l => {
+            if (l.id !== legId) return l;
+            const n = { ...l, status: "void", manual: true, settledAt: Date.now() };
+            delete n.actual; if (odds !== null) n.adjOdds = Math.round(odds); else delete n.adjOdds;
+            return n;
+        });
+        const next = { ...b, legs, odds: effOdds(legs, b.origOdds) }, st = betStatus(next), un = unitsOf(next);
+        const cur = view("bets").get(betId);
+        const patch = clean({ legs, status: st, units: un });
+        run([["bets", betId, { ...cur, ...patch }]], async () => {
+            const w = F.writeBatch(F.db);
+            w.update(ref("bets", betId), patch);
+            if (sharedMine.has(betId) && b.authorUid === uidNow) w.update(F.doc(F.db, "sharedBets", betId), { status: st, units: un, odds: next.odds });
             await w.commit();
         });
     }
@@ -671,7 +711,7 @@ const Store = (() => {
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
         offers, fantasyLeagues, fantasyEnabled, saveFantasyLeagues, tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketsLoaded, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
         squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
-        bets, removedBets, addBet, setLegStatus, setPayout, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
+        bets, removedBets, addBet, setLegStatus, voidLeg, setPayout, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
         betStatus, betProfit, multiplier, exposure, fmtOdds, money, unitsOf,
         shareBet, isShared, sendFeedback, feedbackList, setFeedbackStatus,
         adminPost, exportData,

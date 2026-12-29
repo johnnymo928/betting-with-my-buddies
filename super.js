@@ -3,7 +3,7 @@
 import { auth, db, esc } from "./fb.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
 import {
-    collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, getCountFromServer, serverTimestamp, Timestamp,
+    collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, getCountFromServer, serverTimestamp, Timestamp,
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
 
 const $ = id => document.getElementById(id);
@@ -18,6 +18,8 @@ onAuthStateChanged(auth, async u => {
     $("groups-panel").hidden = false;
     $("t-panel").hidden = false;
     $("o-panel").hidden = false;
+    $("u-panel").hidden = false;
+    loadUsers();
     onSnapshot(collection(db, "offers"), s => { offs = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.name).localeCompare(b.name)); drawOffers(); }, e => { console.error(e); fail("Couldn't load sportsbook partners."); });
     onSnapshot(doc(db, "siteConfig", "offers"), s => { $("o-master").checked = !s.exists() || s.data().on !== false; });
     onSnapshot(collection(db, "tournaments"), s => { tours = s.docs.map(d => ({ id: d.id, ...d.data() })); drawTours(); if (resId) drawResults(); }, e => { console.error(e); fail("Couldn't load brackets."); });
@@ -90,6 +92,31 @@ $("list").onclick = async e => {
     } catch (err) { console.error(err); fail("That didn't go through: " + (err.code || err.message)); }
 };
 
+
+/* ---------- everyone who has signed up ---------- */
+let users = [];
+async function loadUsers() {
+    $("u-count").textContent = "loading…";
+    try {
+        const us = await getDocs(collection(db, "users"));
+        users = await Promise.all(us.docs.map(async d => {
+            const g = await getDocs(collection(db, "users", d.id, "memberships")).catch(() => ({ docs: [] }));
+            return { id: d.id, name: d.data().displayName || "", email: d.data().email || "", at: d.data().createdAt,
+                groups: g.docs.map(x => ({ name: x.data().groupName || "Group", role: x.data().role || "member" })).sort((p, q) => p.name.localeCompare(q.name)) };
+        }));
+        drawUsers();
+    } catch (e) { console.error(e); $("u-count").textContent = ""; fail("Couldn't load users: " + (e.code || e.message)); }
+}
+function drawUsers() {
+    const q = $("u-q").value.trim().toLowerCase(), sort = $("u-sort").value;
+    const list = users.filter(u => !q || (u.name + " " + u.email + " " + u.groups.map(g => g.name).join(" ")).toLowerCase().includes(q))
+        .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "old" ? ms(a.at) - ms(b.at) : ms(b.at) - ms(a.at));
+    $("u-count").textContent = `${list.length} of ${users.length}`;
+    $("u-list").innerHTML = list.map(u => `<div class="group-card">
+        <div><strong>${esc(u.name || "(no name)")}</strong> <span class="muted">${esc(u.email)}</span></div>
+        <div class="muted">Signed up ${esc(when(u.at))} &middot; ${u.groups.length ? u.groups.map(g => esc(g.name) + (g.role !== "member" ? " (" + esc(g.role) + ")" : "")).join(", ") : "no groups"}</div></div>`).join("") || '<p class="empty">No users match.</p>';
+}
+$("u-q").oninput = drawUsers; $("u-sort").onchange = drawUsers; $("u-refresh").onclick = loadUsers;
 
 /* ---------- tournament brackets (built here once, pulled by groups) ---------- */
 let tours = [], editId = null, resId = null, resTab = 0;

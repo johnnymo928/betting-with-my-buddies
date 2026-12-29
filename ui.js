@@ -1,9 +1,9 @@
 /* Shared bet-card renderer used by the home and bet pages */
 const UI = (() => {
     const { esc, profile, betStatus, betProfit, fmtOdds, money, multiplier } = Store;
-    const ICON = { won: "✓", lost: "✗", pending: "•" };
+    const ICON = { won: "✓", lost: "✗", pending: "•", void: "⊘" };
 
-    function betCard(bet, { editable = false } = {}) {
+    function betCard(bet, { editable = false, canVoid = false, canCopy = false } = {}) {
         const p = profile(bet.profileId);
         const status = betStatus(bet);
         const hit = bet.legs.filter(l => l.status === "won").length;
@@ -39,16 +39,27 @@ const UI = (() => {
             </span>`;
         };
 
+        // voiding a leg (the sportsbook cancelled it) is admin-only for now: the bet pays on its other legs
+        const mayVoid = canVoid && Store.isAdmin() && bet.type === "parlay";
+        const liveLegs = bet.legs.filter(l => l.status !== "void").length;
         const legs = bet.legs.map(l => `
             <li class="leg ${l.status}">
-                <span class="leg-icon">${ICON[l.status]}</span>
-                <span class="leg-text">${esc(l.text)}${oddsNote(l)}${progress(l)}</span>
-                ${editable && Store.canGrade(bet) ? `
+                <span class="leg-icon">${ICON[l.status] || "•"}</span>
+                <span class="leg-text">${esc(l.text)}${l.status === "void" ? `<span class="prog muted">Voided by the sportsbook. The bet pays on the other legs${Number.isFinite(l.adjOdds) ? " at " + fmtOdds(l.adjOdds) : ""}.</span>` : ""}${oddsNote(l)}${progress(l)}</span>
+                ${editable && Store.canGrade(bet) && (l.status !== "void" || Store.isAdmin()) ? `
                 <span class="leg-actions" role="group" aria-label="Mark result">
                     <button data-act="leg" data-bet="${bet.id}" data-leg="${l.id}" data-status="won" class="${l.status === "won" ? "on-won" : ""}" title="Hit">✓</button>
                     <button data-act="leg" data-bet="${bet.id}" data-leg="${l.id}" data-status="lost" class="${l.status === "lost" ? "on-lost" : ""}" title="Missed">✗</button>
-                    <button data-act="leg" data-bet="${bet.id}" data-leg="${l.id}" data-status="pending" class="${l.status === "pending" ? "on-pending" : ""}" title="Pending">↺</button>
+                    <button data-act="leg" data-bet="${bet.id}" data-leg="${l.id}" data-status="pending" class="${l.status === "pending" ? "on-pending" : ""}" title="${l.status === "void" ? "Undo void" : "Pending"}">↺</button>
+                    ${mayVoid && l.status !== "void" && liveLegs > 1 ? `<button data-act="void-open" data-bet="${bet.id}" data-leg="${l.id}" title="Void this leg (admin)">⊘</button>` : ""}
                 </span>` : ""}
+                ${mayVoid && l.status !== "void" && liveLegs > 1 ? `
+                <form class="void-form" data-bet="${bet.id}" data-leg="${l.id}" hidden>
+                    <label>New parlay odds after the void <input name="odds" inputmode="numeric" placeholder="+182" autocomplete="off"></label>
+                    <div class="row"><button class="btn sm" type="submit">Void leg</button> <button class="btn ghost sm" type="button" data-act="void-cancel">Cancel</button></div>
+                    <p class="muted payout-hint">Admins only. Use when the sportsbook voided this leg (game postponed, player didn't play). Enter the parlay's new odds from the slip; leave blank to keep the old odds. If the payout still isn't right, use "paid a different amount" under the bet.</p>
+                    <div class="cmt-err" role="alert"></div>
+                </form>` : ""}
             </li>`).join("");
 
         // what the sportsbook really paid (cash out, or a payout changed by a voided leg), set by the author or an admin
@@ -96,10 +107,11 @@ const UI = (() => {
             </header>
             <ul class="legs">${legs}</ul>
             <footer>
-                <span>${bet.private ? "🔒 Private" : money(bet.stake)} @ ${fmtOdds(bet.odds)}${bet.book ? " · " + esc(typeof Odds !== "undefined" ? Odds.bookLabel(bet.book) : bet.book) : ""}</span>
-                ${bet.type === "parlay" && status === "pending" ? `<span>${hit}/${bet.legs.length} hit</span>` : ""}
+                <span>${bet.private ? "🔒 Private" : money(bet.stake)} @ ${fmtOdds(bet.odds)}${bet.origOdds != null && bet.origOdds !== bet.odds ? ` <span class="muted">(was ${fmtOdds(bet.origOdds)} before a voided leg)</span>` : ""}${bet.book ? " · " + esc(typeof Odds !== "undefined" ? Odds.bookLabel(bet.book) : bet.book) : ""}</span>
+                ${bet.type === "parlay" && status === "pending" ? `<span>${hit}/${liveLegs} hit${liveLegs < bet.legs.length ? " (" + (bet.legs.length - liveLegs) + " voided)" : ""}</span>` : ""}
                 ${result}
             </footer>
+            ${canCopy && status === "pending" && bet.authorUid !== Store.me().uid ? `<div class="copy-row"><button type="button" class="btn ghost sm" data-act="copy" data-bet="${bet.id}">Copy this bet</button> <span class="muted">Fills the bet form with these legs. You add your own stake.</span></div>` : ""}
             ${paidLine}${payForm}
             ${chat}
         </article>`;
