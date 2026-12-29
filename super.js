@@ -107,16 +107,28 @@ async function loadUsers() {
         drawUsers();
     } catch (e) { console.error(e); $("u-count").textContent = ""; fail("Couldn't load users: " + (e.code || e.message)); }
 }
+let userPick = null;
 function drawUsers() {
-    const q = $("u-q").value.trim().toLowerCase(), sort = $("u-sort").value;
-    const list = users.filter(u => !q || (u.name + " " + u.email + " " + u.groups.map(g => g.name).join(" ")).toLowerCase().includes(q))
-        .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : sort === "old" ? ms(a.at) - ms(b.at) : ms(b.at) - ms(a.at));
-    $("u-count").textContent = `${list.length} of ${users.length}`;
-    $("u-list").innerHTML = list.map(u => `<div class="group-card">
-        <div><strong>${esc(u.name || "(no name)")}</strong> <span class="muted">${esc(u.email)}</span></div>
-        <div class="muted">Signed up ${esc(when(u.at))} &middot; ${u.groups.length ? u.groups.map(g => esc(g.name) + (g.role !== "member" ? " (" + esc(g.role) + ")" : "")).join(", ") : "no groups"}</div></div>`).join("") || '<p class="empty">No users match.</p>';
+    const q = $("u-q").value.trim().toLowerCase();
+    $("u-count").textContent = users.length ? `${users.length} signed up` : "";
+    if (!q) { $("u-list").innerHTML = ""; if (!userPick) $("u-record").innerHTML = ""; return; }
+    const list = users.filter(u => (u.name + " " + u.email + " " + u.groups.map(g => g.name).join(" ")).toLowerCase().includes(q))
+        .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 10);
+    $("u-list").innerHTML = list.map(u => `<button type="button" class="group-card u-hit" data-u="${esc(u.id)}"><strong>${esc(u.name || "(no name)")}</strong> <span class="muted">${esc(u.email)}</span></button>`).join("")
+        || '<p class="empty">No one matches.</p>';
 }
-$("u-q").oninput = drawUsers; $("u-sort").onchange = drawUsers; $("u-refresh").onclick = loadUsers;
+function showUser(id) {
+    const u = users.find(x => x.id === id); userPick = id;
+    $("u-record").innerHTML = u ? `<div class="group-card u-record">
+        <div><strong>${esc(u.name || "(no name)")}</strong></div>
+        <div class="muted">Email: ${esc(u.email || "-")}</div>
+        <div class="muted">Signed up: ${esc(when(u.at))}</div>
+        <div class="muted">User ID: <code>${esc(u.id)}</code></div>
+        <div class="muted">Groups: ${u.groups.length ? u.groups.map(g => esc(g.name) + " (" + esc(g.role) + ")").join(", ") : "none"}</div></div>` : "";
+}
+$("u-list").onclick = e => { const b = e.target.closest("button[data-u]"); if (b) showUser(b.dataset.u); };
+$("u-q").oninput = () => { userPick = null; $("u-record").innerHTML = ""; drawUsers(); };
+$("u-refresh").onclick = loadUsers;
 
 /* ---------- tournament brackets (built here once, pulled by groups) ---------- */
 let tours = [], editId = null, resId = null, resTab = 0;
