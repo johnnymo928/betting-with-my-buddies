@@ -117,5 +117,10 @@ const UI = (() => {
         </article>`;
     }
 
-    return { betCard };
+    // "Copy this bet" from any page other than Place Bet: remember which bet and open the bet form, which fills itself in
+    const copyBet = id => {
+        try { sessionStorage.setItem("bwmb.copy", id); } catch (e) {}
+        location.href = "bet.html?g=" + encodeURIComponent(Store.group().id);
+    };
+    return { betCard, copyBet };
 })();

@@ -970,6 +970,11 @@ async function liveTick() {
 setInterval(liveTick, 45000);
 
 fillBooks(); renderProfiles(); syncLegs(); renderBets(); liveTick();
+{   // arriving from "Copy this bet" on Today's Bets or the Feed
+    let id = null; try { id = sessionStorage.getItem("bwmb.copy"); sessionStorage.removeItem("bwmb.copy"); } catch (e) {}
+    const src = id && Store.bets({ all: true }).find(x => x.id === id);
+    if (src) applySlip(slipFromBet(src), { from: profileName(src) || "someone" }).catch(e => console.error(e));
+}
 {   // arriving from a score card's "+ Bet"
     const p = new URLSearchParams(location.search), lg = p.get("league"), ev = p.get("event");
     if (lg && ev) { const first = $("legs").children[0]; if (first?.selectEvent) first.selectEvent(lg, ev).catch(e => console.error(e)); }

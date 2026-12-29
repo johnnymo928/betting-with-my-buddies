@@ -38,7 +38,7 @@ function render() {
         const b = it.b, who = person(b.profileId);
         return `<div class="feed-bet" id="bet-${b.id}">
             <div class="feed-by"><b>${esc(who?.name || "Someone")}</b> placed ${b.type === "parlay" ? "a " + b.legs.length + "-leg parlay" : "a bet"} <time class="muted">${ago(it.t)}</time></div>
-            ${UI.betCard(b, { editable: true })}</div>`;
+            ${UI.betCard(b, { editable: true, canCopy: true })}</div>`;
     }).join("") : `<div class="empty">Nothing here yet. Post something or place a bet.</div>`;
     $("feed-more").hidden = all.length <= shown;
     if (keep) {
@@ -76,6 +76,8 @@ $("feed-list").onclick = e => {
     if (d) { Store.removePost(d.dataset.del); render(); return; }
     const c = e.target.closest("button[data-act=comment], button[data-act=react]");
     if (c) return postComment(c);
+    const cp = e.target.closest("button[data-act=copy]");
+    if (cp) return UI.copyBet(cp.dataset.bet);
     const g = e.target.closest("button[data-act=leg]");
     if (g) { Store.setLegStatus(g.dataset.bet, g.dataset.leg, g.dataset.status); render(); }
 };

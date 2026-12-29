@@ -386,7 +386,7 @@ function renderBetList() {
     const start = betPage * BET_PAGE_SIZE;
 
     const html = shown.length
-        ? shown.slice(start, start + BET_PAGE_SIZE).map(b => UI.betCard(b)).join("")
+        ? shown.slice(start, start + BET_PAGE_SIZE).map(b => UI.betCard(b, { canCopy: true })).join("")
         : `<div class="empty">No active bets. <a class="link" href="bet.html">Place one</a>.</div>`;
     // Only touch the DOM when something changed, and only fade cards in when the page flips
     // (not for a live-progress update), so a single page never flashes.
@@ -416,6 +416,8 @@ function renderBets() {
     renderBanners();
     updateTicker();
 }
+// "Copy this bet" on a card in Today's Bets
+$("bets").addEventListener("click", e => { const cp = e.target.closest("button[data-act=copy]"); if (cp) UI.copyBet(cp.dataset.bet); });
 // click a bets pager dot to jump to a page
 $("bets-dots").addEventListener("click", e => {
     const p = e.target.dataset.page;
