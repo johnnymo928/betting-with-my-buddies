@@ -12,13 +12,13 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Bettin Buds">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
-    <script src="pwa.js?v=20261224c" defer></script>
-    <script src="viewport-fit.js?v=20261224c"></script>
+    <script src="pwa.js?v=20261229a" defer></script>
+    <script src="viewport-fit.js?v=20261229a"></script>
     <title>Place a Bet &middot; Bettin with Buddies</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20261224c">
+    <link rel="stylesheet" href="style.css?v=20261229a">
 </head>
 <body>
 <header class="topbar">
@@ -37,10 +37,12 @@
             <div class="import-box" id="import-box" hidden>
                 <div>
                     <b>Already placed this on another site?</b>
-                    <p class="muted">Upload a screenshot of your bet slip (or paste one) and we'll fill in the form below. Check it over before you place it.</p>
+                    <p class="muted">Upload a screenshot of your bet slip (or paste one) and we'll fill in the form below. A long parlay that doesn't fit in one screenshot? Pick several at once, or add more afterwards. Check it over before you place it.</p>
                 </div>
                 <label class="btn ghost file" for="slip-file">Import from screenshot</label>
-                <input type="file" id="slip-file" accept="image/*" hidden>
+                <input type="file" id="slip-file" accept="image/*" multiple hidden>
+                <label class="btn ghost file" for="slip-more" id="slip-more-lbl" hidden>Add more screenshots</label>
+                <input type="file" id="slip-more" accept="image/*" multiple hidden>
             </div>
             <p class="hint" id="import-status" role="status"></p>
 
@@ -96,9 +98,9 @@
     </section>
 </main>
 
-<script src="config.js?v=20261224c"></script>
-<script src="firebase-config.js?v=20261224c"></script>
-<script src="store.js?v=20261224c"></script>
-<script src="boot.js?v=20261224c" data-scripts="live.js,odds.js,ui.js,nav.js,bet.js"></script>
+<script src="config.js?v=20261229a"></script>
+<script src="firebase-config.js?v=20261229a"></script>
+<script src="store.js?v=20261229a"></script>
+<script src="boot.js?v=20261229a" data-scripts="live.js,odds.js,ui.js,nav.js,bet.js"></script>
 </body>
 </html>

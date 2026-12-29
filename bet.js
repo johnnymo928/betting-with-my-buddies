@@ -12,7 +12,8 @@ const KINDS = [
     ["teamtotal", "Team total (one team Over/Under)"],
     ["result", "Match result (home / draw / away)"],      // soccer
     ["btts", "Both teams to score"],                       // soccer
-    ["prop", "Player prop"]
+    ["prop", "Player prop"],
+    ["firsttd", "First touchdown scorer"]
 ];
 // sensible default stat per position when a player is picked
 const DEFAULT_STAT = { QB: "pass_yds", RB: "rush_yds", FB: "rush_yds", WR: "rec_yds", TE: "rec_yds", PK: "fg", K: "fg" };
@@ -155,6 +156,14 @@ function legRow() {
             };
             st.pl = loadPlayers();
         }
+        else if (kind === "firsttd") {
+            box.innerHTML = `
+                <label>Team <select class="f-team">${teamOpts(true)}</select></label>
+                <label>Player to score the first touchdown <select class="f-player"><option value="">Loading players&hellip;</option></select></label>
+                <p class="hint">Wins if this player scores the game's first touchdown (rushing, receiving, or defensive/special teams). A game with no touchdown has to be graded by hand.</p>`;
+            q(".f-team").onchange = renderPlayers;
+            st.pl = loadPlayers();
+        }
         refreshLines();
     }
 
@@ -175,7 +184,7 @@ function legRow() {
     async function refreshLines() {
         const my = ++token, kind = q(".f-kind").value;
         // the sportsbook feed covers NFL and college football only, and has no team totals
-        if (!Odds.enabled || !st.game || kind === "teamtotal" || !["nfl", "ncaaf"].includes(q(".f-league").value)) { panel.hidden = true; return; }
+        if (!Odds.enabled || !st.game || kind === "teamtotal" || kind === "firsttd" || !["nfl", "ncaaf"].includes(q(".f-league").value)) { panel.hidden = true; return; }
         panel.hidden = false;
         if (isLive(st.game)) return showMsg("Live game: the saved lines are from before kickoff. Enter the line and odds from your sportsbook app.");
         const league = q(".f-league").value;
@@ -448,6 +457,14 @@ function legRow() {
                 text: `${t.name} Team Total ${side === "over" ? "Over" : "Under"} ${line} (${g.label})`
             };
         }
+        if (kind === "firsttd") {
+            if (league !== "nfl") throw new Error("Player props are only available for the NFL.");
+            const fid = q(".f-player").value;
+            if (!fid) throw new Error("Select a player for the first touchdown bet.");
+            const fp = st.players.find(x => x.id === fid);
+            return { pick: { ...base, athleteId: fid, athleteName: fp.name, team: fp.team },
+                text: `${fp.name} to score the first touchdown (${g.label})` };
+        }
         // prop
         if (league !== "nfl") throw new Error("Player props are only available for the NFL.");
         const pid = q(".f-player").value;
@@ -471,7 +488,7 @@ function legRow() {
         const sel = q(".f-kind"), cur = sel.value;
         const lg = q(".f-league").value, soccer = ["epl", "mls", "ucl", "wc"].includes(lg);
         // props: NFL only. Match result and both-teams-to-score: soccer only (soccer uses the 3-way result, not a 2-way moneyline).
-        const allowed = KINDS.filter(([k]) => !(k === "prop" && lg !== "nfl") && !(["result", "btts"].includes(k) && !soccer) && !(k === "ml" && soccer));
+        const allowed = KINDS.filter(([k]) => !(["prop", "firsttd"].includes(k) && lg !== "nfl") && !(["result", "btts"].includes(k) && !soccer) && !(k === "ml" && soccer));
         sel.innerHTML = opts(allowed, allowed.some(([k]) => k === cur) ? cur : "spread");
     }
     q(".f-league").onchange = () => { syncKinds(); loadGames(); };
@@ -479,6 +496,7 @@ function legRow() {
     q(".f-kind").onchange = renderFields;
     q(".rm").onclick = () => { row.remove(); syncLegs(); };
 
+    syncKinds();                                  // only offer bet types that fit the league (soccer-only types hidden for the NFL)
     renderFields();
     row.ready = loadGames();
     // "+ Bet" on a score card: switch this leg to that league and pick that game
@@ -591,28 +609,59 @@ const IMPORT_ERRORS = {
     read_failed: "Couldn't read that screenshot. Try again, or enter the bet by hand."
 };
 
-async function importSlip(file) {
-    if (!file || !file.type.startsWith("image/")) return say("Pick an image file.", "err");
+/* One or several screenshots. A long parlay can be split across screenshots: each is read on its own and the
+   legs are combined (the same leg showing in two overlapping screenshots is kept once). */
+let lastSlip = null;                                  // what the last import found, so "Add more screenshots" can extend it
+const legKey = l => [l.league, l.kind, norm(l.player || l.team), norm(l.opponent), norm(l.stat), l.side || "", l.line ?? "", norm(l.description)].join("|");
+function mergeSlips(slips) {
+    const legs = [], seen = new Set();
+    slips.forEach(s => s.legs.forEach(l => { const k = legKey(l); if (!seen.has(k)) { seen.add(k); legs.push(l); } }));
+    const first = f => { for (const s of slips) if (s[f] != null && s[f] !== "") return s[f]; return null; };
+    // the combined odds and stake are usually printed on one screenshot only: take the first one that shows them
+    const notes = [...new Set(slips.map(s => s.notes).filter(Boolean))].join(" ");
+    return { type: legs.length > 1 ? "parlay" : "single", legs, stake: first("stake"), odds: first("odds"), book: first("book") || "", notes };
+}
+async function readOne(file) {
+    let image;
+    try { image = await shrinkImage(file); } catch { return { error: "open" }; }
+    const res = await fetch(SHEET_URL, {
+        method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ secret: SHEET_SECRET, action: "parseSlip", image, mediaType: "image/jpeg" })
+    });
+    const r = await res.json();
+    return r.ok ? { slip: r.slip } : { error: r.error };
+}
+async function importSlips(files, { add = false } = {}) {
+    files = [...files].filter(f => f.type.startsWith("image/")).slice(0, 6);
+    if (!files.length) return say("Pick an image file.", "err");
     importBox.classList.add("busy");
-    say("Reading your screenshot…");
+    const slips = add && lastSlip ? [lastSlip] : [];
+    const failed = [];
+    let lastErr = null;
     try {
-        let image;
-        try { image = await shrinkImage(file); } catch { return say("Couldn't open that image. Try a PNG or JPG screenshot.", "err"); }
-        const res = await fetch(SHEET_URL, {
-            method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ secret: SHEET_SECRET, action: "parseSlip", image, mediaType: "image/jpeg" })
-        });
-        const r = await res.json();
-        if (!r.ok) return say(IMPORT_ERRORS[r.error] || "Screenshot import failed. Try again, or enter the bet by hand.", "err");
-        await applySlip(r.slip);
+        for (let i = 0; i < files.length; i++) {
+            say(files.length > 1 ? `Reading screenshot ${i + 1} of ${files.length}…` : "Reading your screenshot…");
+            const r = await readOne(files[i]);
+            if (r.slip) slips.push(r.slip); else { failed.push(i + 1); lastErr = r.error; }
+        }
+        if (!slips.length || (add && slips.length === 1 && lastSlip)) {
+            return say(lastErr === "open" ? "Couldn't open that image. Try a PNG or JPG screenshot."
+                : IMPORT_ERRORS[lastErr] || "Screenshot import failed. Try again, or enter the bet by hand.", "err");
+        }
+        const merged = slips.length === 1 ? slips[0] : mergeSlips(slips);
+        lastSlip = merged;
+        await applySlip(merged);
+        if (failed.length) say(importStatus.textContent + ` (Screenshot${failed.length > 1 ? "s" : ""} ${failed.join(", ")} couldn't be read, so ${failed.length > 1 ? "they were" : "it was"} skipped.)`, "warn");
+        $("slip-more-lbl").hidden = false;
     } catch (e) {
         console.error(e);
         say("Screenshot import failed. Check your connection and try again.", "err");
     } finally {
         importBox.classList.remove("busy");
-        $("slip-file").value = "";
+        $("slip-file").value = ""; $("slip-more").value = "";
     }
 }
+const importSlip = f => importSlips([f]);
 
 async function applySlip(slip) {
     document.querySelector(`.seg button[data-type="${slip.type}"]`).click();
@@ -642,7 +691,8 @@ async function applySlip(slip) {
     importBox.scrollIntoView({ block: "nearest" });
 }
 
-$("slip-file").onchange = e => importSlip(e.target.files[0]);
+$("slip-file").onchange = e => importSlips(e.target.files);
+$("slip-more").onchange = e => importSlips(e.target.files, { add: true });
 document.addEventListener("paste", e => {                           // Ctrl+V / long-press paste of a copied screenshot
     const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith("image/"));
     if (f && !importBox.hidden && !form.hidden) { e.preventDefault(); importSlip(f); }
@@ -676,6 +726,8 @@ form.onsubmit = e => {
 
 /* ---------- Bet list ---------- */
 function renderBets() {
+    const open = document.querySelector(".payout-form:not([hidden])");
+    if (open && open.contains(document.activeElement) && !renderBets.force) return;       // don't wipe a form someone is typing in
     const drafts = [...document.querySelectorAll(".cmt-in")].map(i => [i.dataset.bet, i.value, i === document.activeElement]).filter(d => d[1] || d[2]);
     drawBets();
     drafts.forEach(([id, value, focus]) => {
@@ -687,7 +739,7 @@ function renderBets() {
 function drawBets() {
     const f = $("filter").value;
     const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
-    const KIND_WORDS = { result: "match result draw 3-way", btts: "both teams to score", spread: "spread", ml: "moneyline ml", total: "game total over under", teamtotal: "team total over under", prop: "player prop" };
+    const KIND_WORDS = { firsttd: "first td touchdown scorer", result: "match result draw 3-way", btts: "both teams to score", spread: "spread", ml: "moneyline ml", total: "game total over under", teamtotal: "team total over under", prop: "player prop" };
     const hay = b => (profileName(b) + " " + b.legs.map(l => l.text + " " + (KIND_WORDS[l.pick?.kind] || "")).join(" ")).toLowerCase();
     const list = Store.bets().filter(b => (!f || b.profileId === f) && words.every(w => hay(b).includes(w)));
     const x = Store.exposure(list);
@@ -715,7 +767,27 @@ $("bet-list").addEventListener("keydown", e => {
     e.preventDefault();
     postComment(e.target.closest(".bet-card").querySelector("[data-act=comment]"));
 });
+const redrawNow = () => { renderBets.force = true; try { renderBets(); } finally { renderBets.force = false; } };
+$("bet-list").addEventListener("submit", e => {
+    const f = e.target.closest(".payout-form");
+    if (!f) return;
+    e.preventDefault();
+    const raw = f.amt.value.trim(), amt = raw === "" ? NaN : Number(raw);
+    try {
+        if (!Number.isFinite(amt)) throw new Error("Enter the amount you got back, like 45.50 (0 if nothing).");
+        Store.setPayout(f.dataset.bet, amt, f.kind.value === "cash");
+        redrawNow();
+    } catch (err) { f.querySelector(".cmt-err").textContent = err.message; }
+});
 $("bet-list").onclick = e => {
+    const pay = e.target.closest("button[data-act^=payout]");
+    if (pay) {
+        const card = pay.closest(".bet-card"), form = card.querySelector(".payout-form");
+        if (pay.dataset.act === "payout-clear") { Store.setPayout(pay.dataset.bet, null); redrawNow(); liveTick(); return; }
+        if (pay.dataset.act === "payout-cancel") { redrawNow(); return; }
+        if (form) { form.hidden = false; form.amt.focus(); }
+        return;
+    }
     const c = e.target.closest("button[data-act=comment], button[data-act=react]");
     if (c) return postComment(c);
     const b = e.target.closest("button[data-act=leg]");

@@ -1004,3 +1004,12 @@ tr.fl-picked td{background:rgba(16,185,129,.12)}
 footer.fine{padding:30px 16px 50px;text-align:center;color:var(--muted);font-size:13px}
 footer.fine .legal-links{margin-top:8px}
 .hint a,.legal a,footer.fine a{color:var(--accent)}
+
+/* cash out / adjusted payout on a bet */
+.payout-note{font-size:13px;color:var(--muted)}
+.payout-note .linkish,.linkish{background:none;border:0;padding:0;color:var(--gold);cursor:pointer;font:inherit;text-decoration:underline}
+.payout-form{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#0d1421}
+.payout-form label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.payout-form .row{display:flex;gap:8px}
+.payout-hint{margin:0;font-size:12px}
+.payout-form[hidden]{display:none}

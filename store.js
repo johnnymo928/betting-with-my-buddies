@@ -69,6 +69,7 @@ const Store = (() => {
             id, profileId: d.authorUid, authorUid: d.authorUid, createdAt: ms(d.createdAt) || 0, kickoff: ms(d.kickoff),
             type: d.type, odds: d.odds, legs: d.legs || [], private: !!d.private, book: d.book || "", status: d.status, units: d.units,
             stake: d.private ? (stakes[id] ?? null) : d.stake,
+            payoutX: typeof d.payoutX === "number" ? d.payoutX : null, cashedOut: !!d.cashedOut,
             ...(d.deleted ? { deleted: true, deletedAt: ms(d.deletedAt) } : {})
         }));
         const comments = [...view("comments")].map(([id, d]) => ({ id, betId: d.betId, profileId: d.authorUid, text: d.text, createdAt: ms(d.createdAt) || 0 }));
@@ -176,14 +177,18 @@ const Store = (() => {
     const bets = opt => allBets().filter(b => { if (opt?.all) return true; const s = betSports(b); return !s.length || s.includes(viewSport()); });
     const removedBets = () => build().bets.filter(b => b.deleted).sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0));
     const multiplier = odds => odds > 0 ? odds / 100 : 100 / -odds;
+    // payoutX = what the sportsbook actually paid, as a multiple of the stake (cash out, or a payout cut by a voided leg).
+    // When it is set the bet is settled at that amount; it is a ratio so a private stake is never revealed.
     const betStatus = bet => {
+        if (typeof bet.payoutX === "number") return bet.payoutX >= 1 ? "won" : "lost";
         if (bet.legs.some(l => l.status === "lost")) return "lost";
         if (bet.legs.every(l => l.status === "won")) return "won";
         return "pending";
     };
     // units: what the bet won or lost in "stakes" (a win at +200 is +2, a loss is -1). Same for any stake size, so nothing leaks.
-    const unitsOf = bet => { const s = betStatus(bet); return s === "won" ? multiplier(bet.odds) : s === "lost" ? -1 : 0; };
+    const unitsOf = bet => { if (typeof bet.payoutX === "number") return Math.round((bet.payoutX - 1) * 1e4) / 1e4; const s = betStatus(bet); return s === "won" ? multiplier(bet.odds) : s === "lost" ? -1 : 0; };
     const betProfit = bet => {
+        if (typeof bet.payoutX === "number") return bet.stake * (bet.payoutX - 1);
         const s = betStatus(bet);
         return s === "won" ? bet.stake * multiplier(bet.odds) : s === "lost" ? -bet.stake : 0;
     };
@@ -233,6 +238,29 @@ const Store = (() => {
         const next = { ...b, legs }, st = betStatus(next), un = unitsOf(next);
         const cur = view("bets").get(betId);
         const patch = clean({ legs, status: st, units: un });
+        run([["bets", betId, { ...cur, ...patch }]], async () => {
+            const w = F.writeBatch(F.db);
+            w.update(ref("bets", betId), patch);
+            if (sharedMine.has(betId) && b.authorUid === uidNow) w.update(F.doc(F.db, "sharedBets", betId), { status: st, units: un, odds: b.odds });
+            await w.commit();
+        });
+    }
+
+    // Record what the sportsbook really paid (a cash out, or a payout that changed because a leg was voided).
+    // amount is the total money returned, in dollars; null removes it and the bet goes back to normal grading.
+    function setPayout(betId, amount, cashedOut) {
+        const b = build().bets.find(x => x.id === betId);
+        if (!b || !canGrade(b)) return;
+        let patch;
+        if (amount == null) patch = { payoutX: null, cashedOut: false };
+        else {
+            if (!(b.stake > 0)) throw new Error("This bet's stake isn't visible to you, so the payout can't be set.");
+            if (!Number.isFinite(amount) || amount < 0) throw new Error("Enter the amount you got back, like 45.50 (0 if nothing).");
+            patch = { payoutX: Math.round(amount / b.stake * 1e4) / 1e4, cashedOut: !!cashedOut };
+        }
+        const next = { ...b, ...patch }, st = betStatus(next), un = unitsOf(next);
+        patch = { ...patch, status: st, units: un };
+        const cur = view("bets").get(betId);
         run([["bets", betId, { ...cur, ...patch }]], async () => {
             const w = F.writeBatch(F.db);
             w.update(ref("bets", betId), patch);
@@ -643,7 +671,7 @@ const Store = (() => {
         picks, setPick, clearPick, clearPoolPicks, poolHidden, setPoolHidden, recs, putRec, deleteRec, resetFlagGame, deleteFlagPlayers,
         offers, fantasyLeagues, fantasyEnabled, saveFantasyLeagues, tournaments, tournament, pulledTournaments, availableTournaments, bracketLocked, bracketEnabled, bracketsLoaded, bracketEntries, saveBracketEntry, deleteBracketEntry, pullTournament, unpullTournament,
         squareBoards, squareBoard, squareClaims, autoDrawSquares, sqLocked, saveSquareBoard, claimSquare, releaseSquare, deleteSquareBoard, clearSquareClaims,
-        bets, removedBets, addBet, setLegStatus, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
+        bets, removedBets, addBet, setLegStatus, setPayout, recentHits, recentLosses, removeBet, restoreBet, deleteBet,
         betStatus, betProfit, multiplier, exposure, fmtOdds, money, unitsOf,
         shareBet, isShared, sendFeedback, feedbackList, setFeedbackStatus,
         adminPost, exportData,

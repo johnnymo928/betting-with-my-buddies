@@ -145,6 +145,11 @@ test("grading fields updatable after kickoff by author/admin only", async () => 
   await assertFails(updateDoc(doc(as("mem2"), "groups/g1/bets/b2"), { status: "won" }));
   await assertFails(updateDoc(doc(as("adm"), "groups/g1/bets/b2"), { odds: 999 }));
 });
+test("cash out / adjusted payout: author or admin can record it, others cannot", async () => {
+  await assertSucceeds(updateDoc(doc(as("mem"), "groups/g1/bets/b2"), { payoutX: 1.6, cashedOut: true, status: "won", units: 0.6 }));
+  await assertSucceeds(updateDoc(doc(as("adm"), "groups/g1/bets/b2"), { payoutX: null, cashedOut: false, status: "pending", units: 0 }));
+  await assertFails(updateDoc(doc(as("mem2"), "groups/g1/bets/b2"), { payoutX: 5, status: "won" }));
+});
 test("admin can correct a visible stake but not a private bet stake field", async () => {
   await assertSucceeds(updateDoc(doc(as("adm"), "groups/g1/bets/b2"), { stake: 12 }));
   await assertFails(updateDoc(doc(as("adm"), "groups/g1/bets/b1"), { stake: 12 }));

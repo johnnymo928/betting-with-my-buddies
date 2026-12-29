@@ -157,6 +157,24 @@ const Live = (() => {
         if (state === "pre") return { ...base, value: null, grade: "pending" };
         const final = state === "post";
 
+        if (pick.kind === "firsttd") {
+            // the first touchdown in ESPN's scoring plays; the scorer's name starts the play text ("Foster Moreau 16 Yd pass from ...")
+            const tds = (summary.scoringPlays || []).filter(p => (p.scoringType?.name || "").toLowerCase() === "touchdown" || (p.type?.abbreviation === "TD"));
+            const nm = s => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+            if (!tds.length) {
+                return final ? { ...base, value: null, text: "No touchdown scored", grade: "pending", note: "No touchdown was scored. Grade it by hand (most books refund)." }
+                    : { ...base, value: null, text: "No touchdown yet", grade: "pending" };
+            }
+            const first = tds[0], raw = String(first.text || "");
+            const m = /^(.*?)\s+\d+\s*(?:yd|yard)/i.exec(raw) || /^(.*?)\s+\d/.exec(raw);
+            if (!m) return { ...base, value: null, text: "First TD: " + raw.slice(0, 40), grade: "pending", note: "Couldn't tell who scored the first touchdown. Grade it by hand." };
+            const scorer = nm(m[1]).split(" "), want = nm(pick.athleteName).split(" ");
+            const sfx = /^(jr|sr|ii|iii|iv)$/, last = a => a.filter(w => !sfx.test(w)).pop();
+            const mine = scorer.join(" ") === want.join(" ") || (last(scorer) === last(want) && scorer[0][0] === want[0][0]);
+            const r = { ...base, value: mine ? 1 : 0, text: mine ? "Scored the first TD" : "First TD: " + m[1] };
+            return { ...r, grade: mine ? "won" : "lost" };
+        }
+
         if (pick.kind === "prop") {
             const def = statDef(pick.stat);
             if (!def) return { ...base, value: null, grade: "pending" };

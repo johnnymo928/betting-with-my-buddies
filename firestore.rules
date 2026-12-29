@@ -243,7 +243,7 @@ service cloud.firestore {
             && stakeShapeOk(request.resource.data))
           // Author or admins: grading fields only, any time (auto-grading, fixes).
           || ((resource.data.authorUid == uid() || isAdmin(gid))
-              && only(['legs', 'status', 'units']))
+              && only(['legs', 'status', 'units', 'payoutX', 'cashedOut']))
           // Admins can correct a visible stake.
           || (isAdmin(gid) && only(['stake']) && resource.data.private == false
               && request.resource.data.stake is number && request.resource.data.stake >= 0)
